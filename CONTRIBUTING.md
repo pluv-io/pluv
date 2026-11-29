@@ -87,6 +87,8 @@ If you work on `packages/io`, platform packages, or the CLI room supervisor, rea
 
 ### CLI
 
+Command behavior (dev, build, deploy, login, env files) is in `apps/docs/content/docs/guides/cli/` on your checkout. Use that instead of docs.pluv.io, which can lag behind the branch. The room supervisor is separate: see [packages/io/ARCHITECTURE.md](packages/io/ARCHITECTURE.md).
+
 `pnpm install` and `pnpm build` do not put `pluv` on your `PATH`. To use the local binary while working on `packages/cli`, link it from that directory:
 
 ```bash
