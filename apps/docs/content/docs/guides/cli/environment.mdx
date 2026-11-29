@@ -1,0 +1,38 @@
+---
+title: "Environment"
+description: "How pluv loads .env files, and which variables are copied onto the room during pluv dev."
+---
+
+pluv reads environment variables in two places. Files and the shell configure the CLI. The `env` map in `pluv.config.ts` is what the room process sees during `pluv dev`.
+
+## Files
+
+Every command loads `.env`, then `.env.local`, from the project root before it runs. `.env.local` overrides `.env` for the same key. A variable already set in the shell is kept.
+
+Use the files for values the CLI reads:
+
+| Variable | Used for |
+| --- | --- |
+| `PLUV_API_TOKEN` | [Deploy](/docs/guides/cli/deploy) without a saved login |
+| `PLUV_SESSION_TOKEN` | Overrides the session saved by `pluv login` |
+| `PLUV_ORGANIZATION` | Deploy target, after `--org` |
+| `PLUV_PROJECT` | Deploy target, after `--project` |
+
+Put secrets in `.env.local` (gitignored) or in CI secrets.
+
+## Room
+
+`env` in config is copied onto the room while `pluv dev` is running. Nothing else from the shell or from `.env` is copied. Keys starting with `PLUV_` in that map are reserved.
+
+```ts
+export default defineConfig({
+    entry: "./src/io.ts",
+    env: {
+        DATABASE_URL: process.env.DATABASE_URL,
+    },
+});
+```
+
+`process.env.DATABASE_URL` is read when the config file loads, after `.env` and `.env.local`. The room then receives only the keys you list.
+
+Issue room tokens from your own app, and point the client `authEndpoint` at that route. `pluv build` does not copy `process.env` into the bundle. The hosted platform supplies the room's environment after deploy.
