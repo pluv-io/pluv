@@ -61,10 +61,10 @@ jobs:
               with:
                   ref: ${{ env.DEPLOY_TARGET == 'production' && 'docs-prod' || (inputs.action == 'redeploy-staging' && 'main' || github.sha) }}
 
-            - name: Setup Node.js 24.x
+            - name: Setup Node.js 26.x
               uses: actions/setup-node@v7
               with:
-                  node-version: 24.x
+                  node-version: 26.x
 
             - name: Setup pnpm
               uses: pnpm/action-setup@v6.1.1
