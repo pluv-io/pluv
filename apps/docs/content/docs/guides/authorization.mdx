@@ -14,9 +14,9 @@ You can view another example of these via your platform's respective quickstart 
 
 ## Enable authorization on io
 
-Put the user schema on a shared [treaty](/docs/guides/treaty). The `user` schema must always include `id`. `.config()` takes `secret` (`string` or `(initContext) => string`).
+Put the user schema on a shared [treaty](/docs/guides/treaty). The `user` schema must always include `id`. `.config()` takes `secret`, a string or a function that returns one.
 
-User, presence, and client metadata must be a [Standard Schema](https://standardschema.dev) library that also implements Standard JSON Schema on the same object (Zod 4.2+ or ArkType). The examples below use Zod.
+The schema has to be a [Standard Schema](/docs/guides/treaty#standard-schema) library. The examples below use Zod.
 
 ```ts
 // shared/treaty.ts

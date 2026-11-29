@@ -1,17 +1,21 @@
 {
     "title": "Guides",
     "pages": [
+        "---Setup---",
         "treaty",
-        "cli",
-        "github-actions",
         "authorization",
         "create-client",
         "create-react-bundle",
+        "---Rooms---",
         "rooms",
         "events",
-        "storage",
         "presence",
+        "storage",
         "history",
-        "editors"
+        "---Editors---",
+        "editors",
+        "---Deploy---",
+        "cli",
+        "github-actions"
     ]
 }

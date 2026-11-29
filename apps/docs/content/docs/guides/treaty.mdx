@@ -3,13 +3,11 @@ title: "Treaty"
 description: "Share user, presence, and storage schemas between @pluv/io and @pluv/client with createTreaty"
 ---
 
-User, presence, and storage used to be split across `authorize.user`, `createIO({ crdt })`, and `createClient({ presence, storage })`. Define them once as a **treaty** and import the same value on the server and the client.
-
-User, presence, and client metadata must be [Standard Schema](https://standardschema.dev) libraries that also implement [Standard JSON Schema](https://standardschema.dev/json-schema) on the **same object** (Zod 4.2+ or ArkType today). `createTreaty` and `createClient().config({ metadata })` throw if `jsonSchema` is missing.
+A treaty is the contract both sides import. Define the user once, and add presence and storage when you need them. Pass that same value to `createIO` and `createClient`.
 
 ## Create a treaty
 
-Put this in a shared module both sides can import:
+Put this in a shared module both sides can import. `user` is required. `presence`, `storage`, and procedures are optional. `createTreaty({ user })` with no `.router()` is a valid treaty.
 
 ```ts
 // shared/treaty.ts
@@ -47,51 +45,22 @@ export const treaty = t.router({
 });
 ```
 
-`user` is required. `presence` and `storage` are optional. Procedures are optional too. `createTreaty({ user })` with no `.router()` is valid.
-
-Presence resolvers receive `{ user, presence, json, operator }`. Storage resolvers also receive writable `storage`. `user` is always the treaty user after a successful join. `operator` is set for operators and `null` for users. `presence` is a snapshot; mutating it does not update the room. Presence updates only via the returned patch. `json` is computed on first access. Invoke them on the room. Remotes apply the resulting `$presenceUpdated` / storage updates and do **not** re-run `select` / `addMessage`.
+Call a procedure on the room:
 
 ```ts
 room.presence.select({ id: "item-1" });
 room.storage.addMessage({ text: "hello" });
 ```
 
-Storage procedures throw until CRDT storage is loaded. Presence procedures throw until the local user is available.
+A presence procedure receives `{ user, presence, json, operator }`. Return the fields you want to change. `user` is the treaty user after a successful join. `operator` is set for an operator and `null` for a user. `presence` is a copy, so changing it does not update the room. `json` is computed the first time you read it.
 
-On the client, storage resolvers run inside `room.transact` by default. Pass `{ transact: false }` when that client resolver should own the commit (for example Loro). The server always wraps `resolve` in a transaction.
+A storage procedure also receives the document as `storage`, and you edit that document.
 
-```ts
-const addMessage = t.procedure.storage
-  .input(z.object({ text: z.string() }))
-  .resolve(({ text }, { storage }) => {
-    storage.messages.push([text]);
-  }, { transact: false });
-```
+Other clients apply the result. They do not run `select` or `addMessage` again.
 
-If `transact: false` and you commit **after** `resolve` returns, `$updateStorage` will not include the procedure name.
+A storage procedure throws until storage has loaded. A presence procedure throws until the local user is available.
 
-`prepare` runs in the runtime that invoked the procedure. A client call loads in the browser and syncs the update. The server applies those bytes and does not run `prepare` again. A host call loads on the server. It may be async. It receives the parsed input, `user`, `operator`, and the presence snapshot. It does not receive the document. `resolve` stays synchronous and receives the loaded value as its third argument. A client call returns before that write. A host call resolves after the write is broadcast. A failed `prepare` rejects the host call and does not write.
-
-```ts
-const addMessage = t.procedure.storage
-  .input(z.object({ text: z.string() }))
-  .prepare(async ({ text }) => {
-    const id = await loadId(text);
-
-    return { id };
-  })
-  .resolve(({ text }, { storage }, loaded) => {
-    storage.messages.push([`${loaded.id}:${text}`]);
-  });
-
-room.storage.addMessage({ text: "hello" });
-```
-
-Do not destructure `room.presence` / `room.storage` (or `usePresence()` / `useStorage()`). Each property access allocates a new function, same as `room.broadcast`. Hold the proxy.
-
-`useStorage()` is that command proxy. Read a CRDT field with `useStorageField("messages")`. Raw `updateMyPresence`, `transact`, and native types from `useStorageField` stay as escape hatches.
-
-## Pass it to io and the client
+## Pass it to the server and the client
 
 ```ts
 import { createIO } from "@pluv/io";
@@ -119,11 +88,60 @@ const client = createClient<typeof ioServer>().config({
 });
 ```
 
-Keep `createClient<typeof ioServer>()` for **events**. Presence, storage, and user types come from that server treaty. Always pass the runtime `treaty` too; a type-only import of `ioServer` cannot recover schemas.
+Keep `createClient<typeof ioServer>()` so event types come from the server. Presence, storage, and user types come from the treaty. Pass the treaty value as well. A type-only import of `ioServer` cannot recover the schemas.
 
-- `secret` is required (`string` or `(initContext) => string`).
-- `getInitialStorage` is required when `treaty.storage` is a real CRDT.
-- `initialPresence` / `initialStorage` remain JSON seeds.
+`secret` is required. Pass a string, or a function that returns one.
+
+When `treaty.storage` is set, the server needs [`getInitialStorage`](/docs/guides/storage/loading). `initialPresence` and `initialStorage` on the client are the JSON values a new room starts from.
+
+## Standard Schema
+
+`user`, `presence`, and client metadata have to come from a [Standard Schema](https://standardschema.dev) library that also implements [Standard JSON Schema](https://standardschema.dev/json-schema) on the same object. Zod 4.2 and ArkType do this today. `createTreaty` and `createClient().config({ metadata })` throw if `jsonSchema` is missing.
+
+## transact
+
+On the client, a storage procedure runs inside `room.transact` unless you pass `{ transact: false }`. Pass that when the procedure should commit the document itself. Loro is the usual case. The server always wraps `resolve` in a transaction.
+
+```ts
+const addMessage = t.procedure.storage
+  .input(z.object({ text: z.string() }))
+  .resolve(({ text }, { storage }) => {
+    storage.messages.push([text]);
+  }, { transact: false });
+```
+
+If you pass `{ transact: false }` and commit after `resolve` returns, the storage update will not include the procedure name.
+
+## prepare
+
+`prepare` runs where you called the procedure, and it can be async. It receives the parsed input, the user, the operator, and the presence snapshot. It does not receive the document.
+
+`resolve` stays synchronous. Its third argument is whatever `prepare` returned.
+
+A call from the client loads in the browser and syncs the update. The server applies those bytes and does not run `prepare` again. The client call returns before that write finishes.
+
+A host call is the same procedure run from your server. It loads there, and the call finishes after the write is sent to the room. If `prepare` fails, the call rejects and nothing is written.
+
+```ts
+const addMessage = t.procedure.storage
+  .input(z.object({ text: z.string() }))
+  .prepare(async ({ text }) => {
+    const id = await loadId(text);
+
+    return { id };
+  })
+  .resolve(({ text }, { storage }, loaded) => {
+    storage.messages.push([`${loaded.id}:${text}`]);
+  });
+
+room.storage.addMessage({ text: "hello" });
+```
+
+## Proxies
+
+Do not destructure `room.presence`, `room.storage`, `usePresence()`, or `useStorage()`. Each property access creates a new function, the same way `room.broadcast` does. Keep the proxy and call through it.
+
+`useStorage()` is the proxy for storage procedures. Read a field with `useStorageField("messages")`. `updateMyPresence`, `transact`, and the native values from `useStorageField` are there when a procedure is the wrong tool.
 
 ## Related
 

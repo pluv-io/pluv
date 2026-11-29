@@ -2,11 +2,15 @@
     "title": "Documentation",
     "pages": [
         "index",
+        "---Start---",
         "quickstart",
-        "api-reference",
+        "---Build---",
         "guides",
+        "---Reference---",
+        "api-reference",
+        "ecosystem",
+        "---Internals---",
         "architecture",
-        "migrations",
-        "ecosystem"
+        "migrations"
     ]
 }

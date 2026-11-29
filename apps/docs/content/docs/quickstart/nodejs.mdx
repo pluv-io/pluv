@@ -1,53 +1,42 @@
 ---
 title: "Node.js Quickstart"
-description: "Self-host pluv.io on Node.js and build a type-safe realtime WebSocket API."
+description: "Self-host a pluv room server on Node.js."
 ---
 
-`@pluv/io` is designed to be self-hosted on the [Node.js](https://nodejs.org/) runtime. Let's step through how we'd put together a real-time API for Node.js.
+Self-host `@pluv/io` on [Node.js](https://nodejs.org/). This page ends when a client connects to a room.
 
-## Installation
+To run the server locally and deploy it with the CLI instead, start at the [CLI guide](/docs/guides/cli).
 
-To install pluv.io for Node.js (self-hosted), we will install the following packages from pluv.io:
-
-| Purpose                                                 | Location | Package                  |
-|---------------------------------------------------------|----------|--------------------------|
-| Register websockets and custom events                   | Server   | `@pluv/io`               |
-| Call and listen to events. Interact with shared storage | Client   | `@pluv/client`           |
-| React-bindings for @pluv/client                         | Client   | `@pluv/react`            |
-| Adapter for Node.js runtime                             | Server   | `@pluv/platform-node`    |
-| Shared user, presence, and storage contract             | Both     | `@pluv/treaty`           |
-| yjs CRDT                                                | Both     | `@pluv/crdt-yjs`         |
-
-### Installation Example
-
-Copy the install command for your package manager:
+## Install
 
 ```npm
-# Shared contract
-npm install @pluv/treaty
-
-# For the server
-npm install @pluv/io @pluv/platform-node
-# Server peer dependencies
-npm install ws zod
-
-# Optional if you wish to use CRDT storage
-# For storage capabilities
-npm install @pluv/crdt-yjs
-# Storage peer dependencies
-npm install yjs
+npm install @pluv/io @pluv/platform-node @pluv/treaty ws zod
+npm install @pluv/client @pluv/react
 ```
 
-### Create PluvIO instance
+Add [Yjs](/docs/guides/storage/yjs) or [Loro](/docs/guides/storage/loro) when the treaty includes storage.
 
-Define an io (websocket client) instance on the server codebase:
+## Create the server
+
+Share a [treaty](/docs/guides/treaty) between the server and the client. This one only defines the user. Add presence and storage on the treaty page when you need them.
+
+```ts
+// shared/treaty.ts
+import { createTreaty } from "@pluv/treaty";
+import { z } from "zod";
+
+export const treaty = createTreaty({
+  user: z.object({
+    id: z.string(),
+    name: z.string(),
+  }),
+});
+```
 
 ```ts
 // server/io.ts
-
 import { createIO } from "@pluv/io";
 import { platformNode } from "@pluv/platform-node";
-import { Database } from "./db";
 import { treaty } from "../shared/treaty";
 
 export const io = createIO()
@@ -55,46 +44,19 @@ export const io = createIO()
   .config({
     treaty,
     secret: process.env.PLUV_AUTH_SECRET!,
-    context: () => ({
-      db: new Database(process.env.DATABASE_URL),
-    }),
-    debug: process.env.NODE_ENV === "development",
   });
 
-export const ioServer = io.server({
-  // Only if you're using storage (`treaty.storage`)
-  getInitialStorage: async ({ room, context }) => {
-    const { db } = context;
-
-    // Stubbed example DB query
-    const rows = await db.sql(
-      "SELECT storage FROM room WHERE name = ?;",
-      [room]
-    );
-    const storage = rows[0]?.storage;
-
-    return storage;
-  },
-  // Optional: Triggered when a room is destroyed. Use for cleanup if needed.
-  onRoomDestroyed: async ({ room }) => {
-    // Room destroyed - use for cleanup if needed
-  },
-  // Optional: Only if you want to run code when storage is destroyed,
-  // such as saving the last storage state. Only fires when storage was
-  // initialized via initializeSession
-  onStorageDestroyed: async ({ room, encodedState, context }) => {
-    // Upsert the db room with last storage state
-  },
-});
+export const ioServer = io.server();
 ```
 
-### Integrate PluvIO with ws
+When the treaty includes storage, pass `getInitialStorage`. [Loading storage](/docs/guides/storage/loading) shows that callback, plus `onRoomDestroyed` and `onStorageDestroyed`.
 
-Integrate with [ws](https://www.npmjs.com/package/ws) on your Node.js server.
+## Attach it and authorize the room
+
+The HTTP route mints a token. The websocket route joins the room. Attach `message`, `close`, and `error` before `register`. `ws` drops messages that arrive with no listener, and `register` waits until authorization finishes.
 
 ```ts
-// backend/server.ts
-
+// server/server.ts
 import { createServer } from "node:http";
 import { manageSessions, type RoomSessionManager } from "@pluv/io";
 import Ws from "ws";
@@ -106,9 +68,7 @@ const getSessions = (roomId: string): RoomSessionManager => {
   const existing = rooms.get(roomId);
   if (existing) return existing;
 
-  const room = ioServer.createRoom(roomId);
-  const sessions = manageSessions(room);
-
+  const sessions = manageSessions(ioServer.createRoom(roomId));
   rooms.set(roomId, sessions);
 
   return sessions;
@@ -136,8 +96,6 @@ const server = createServer(async (req, res) => {
 
 const wsServer = new Ws.WebSocketServer({ server });
 
-// Attach message, close, and error before register. ws drops frames
-// that arrive with no listener, and register waits on authorization.
 wsServer.on("connection", async (ws, req) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   const roomId = url.searchParams.get("room");
@@ -165,78 +123,33 @@ wsServer.on("connection", async (ws, req) => {
 server.listen(3000);
 ```
 
-### Create the client bundle
+`getUser` is your own check for who is allowed into the room. [Authorization](/docs/guides/authorization) covers that endpoint in more detail.
+
+## Connect a client
 
 ```ts
 // frontend/pluv.ts
-
-"use client";
-
 import { createClient } from "@pluv/client";
-import { yjs } from "@pluv/crdt-yjs";
 import { createBundle } from "@pluv/react";
-
-// Use a type-import, since this will be used on the frontend
-import type { ioServer } from "./server/pluv";
+import type { ioServer } from "../server/io";
+import { treaty } from "../shared/treaty";
 
 export const client = createClient<typeof ioServer>().config({
-  // Wherever your auth endpoint was
-  authEndpoint: ({ room }) => `/api/pluv/auth?room=${room}`,
-  wsEndpoint: ({ room }) => {
-    const host = document.location.host;
-    const protocol = document.location.protocol;
-    const wsProtocol = protocol.includes("https") ? "wss:" : "ws:";
-
-    // Or wherever you intend to receive the connection requests from
-    return `${wsProtocol}//${host}/api/pluv/room?room=${room}`;
-  },
+  treaty,
+  authEndpoint: ({ room }) => `http://localhost:3000/api/pluv/auth?room=${room}`,
+  wsEndpoint: ({ room }) => `ws://localhost:3000/api/pluv/room?room=${room}`,
 });
 
-// Destructure the bundle, as the app router will not allow accessing
-// properties of objects within server components (e.g. you are unable to
-// write pluv.PluvRoomProvider in a layout that is a server component)
-export const {
-  PluvRoomProvider,
-
-  usePresence,
-  useStorage,
-  useStorageField,
-  useMyself,
-  useOthers,
-  useRoom,
-  useTransact,
-
-  // ... Other values as needed
-
-  // Alternatively for things that will only be used in client components
-  // (i.e. not server components)
-  ...pluv,
-} = createBundle(client);
+export const { PluvRoomProvider } = createBundle(client);
 ```
 
-### Wrap the PluvRoomProvider
-
-At the route the room's layout will be defined, wrap the page with the `PluvRoomProvider` that was destructured from the previous step. This is necessary to enable all other functions from `createBundle`.
+Wrap the page that should join the room. Hooks from `createBundle` work inside this provider.
 
 ```tsx
 import type { FC, ReactNode } from "react";
+import { PluvRoomProvider } from "./frontend/pluv";
 
-interface PageProps {
-  children?: ReactNode;
-  params: Promise<{ room: string }>;
-}
-
-const Page: FC<PageProps> = async (props) => {
-  const { room } = await params;
-
-  return (
-    <PluvRoomProvider room={room}>
-      {children}
-    </PluvRoomProvider>
-  );
+const Page: FC<{ children?: ReactNode; room: string }> = ({ children, room }) => {
+  return <PluvRoomProvider room={room}>{children}</PluvRoomProvider>;
 };
-
-export default Page;
 ```
-
-And that's it! With this, functions (e.g. hooks) from `createBundle` can be used for components within your provider.

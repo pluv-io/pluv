@@ -1,119 +1,69 @@
 ---
 title: "Cloudflare Workers Quickstart"
-description: "Self-host pluv.io on Cloudflare Workers with Durable Objects and WebSocket hibernation."
+description: "Self-host a pluv room server on Cloudflare Workers."
 ---
 
-`@pluv/io` is designed to be self-hosted on the [Cloudflare Workers](https://workers.cloudflare.com/) runtime via [Durable Objects](https://developers.cloudflare.com/workers/runtime-apis/durable-objects/).
+Self-host `@pluv/io` on [Cloudflare Workers](https://workers.cloudflare.com/). Each room is a [Durable Object](https://developers.cloudflare.com/workers/runtime-apis/durable-objects/). This page ends when a client connects to that room.
 
-This documentation walks through setting up `@pluv/io` with [WebSocket hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/#websocket-hibernation-api) on [SQLite-backed Durable Objects](https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/#create-sqlite-backed-durable-object-class).
+To run the server locally and deploy it with the CLI instead, start at the [CLI guide](/docs/guides/cli).
 
-## Installation
-
-To install pluv.io for Cloudflare Workers (self-hosted), we will install the following packages from pluv.io:
-
-| Purpose                                                 | Location | Package                       |
-|---------------------------------------------------------|----------|-------------------------------|
-| Register websockets and custom events                   | Server   | `@pluv/io`                    |
-| Call and listen to events. Interact with shared storage | Client   | `@pluv/client`                |
-| React-bindings for @pluv/client                         | Client   | `@pluv/react`                 |
-| Adapter for Cloudflare runtime                          | Server   | `@pluv/platform-cloudflare`   |
-| Shared user, presence, and storage contract             | Both     | `@pluv/treaty`                |
-| yjs CRDT                                                | Both     | `@pluv/crdt-yjs`              |
-
-### Installation Example
-
-Copy the install command for your package manager:
+## Install
 
 ```npm
-# For the server
-npm install @pluv/io @pluv/platform-cloudflare
-# Server peer dependencies
-npm install zod
-
-# Optional if you wish to use CRDT storage
-# For storage capabilities
-npm install @pluv/crdt-yjs
-# Storage peer dependencies
-npm install yjs
+npm install @pluv/io @pluv/platform-cloudflare @pluv/treaty zod
+npm install @pluv/client @pluv/react
 ```
 
-### Create PluvIO instance
+Add [Yjs](/docs/guides/storage/yjs) or [Loro](/docs/guides/storage/loro) when the treaty includes storage.
 
-Define an io (websocket client) instance on the server codebase:
+## Create the server
+
+Share a [treaty](/docs/guides/treaty) between the server and the client. This one only defines the user. Add presence and storage on the treaty page when you need them.
 
 ```ts
-// server/io.ts
+// shared/treaty.ts
+import { createTreaty } from "@pluv/treaty";
+import { z } from "zod";
 
-import { createIO } from "@pluv/io";
-import { infer, platformCloudflare } from "@pluv/platform-cloudflare";
-import { Database } from "./db";
-import { treaty } from "../shared/treaty";
-
-export type Env = {
-  DB: D1Database;
-};
-
-/**
- * Infer type of Cloudflare Env
- * Note that it is defined outside of the `createIO` function. This is to
- * work around TypeScript type-inference limitations.
- */
-const types = infer((i) => ({ env: i<Env> }));
-export const io = createIO()
-  .platform(
-    platformCloudflare({
-      // Provide the `env` type
-      types,
-    }),
-  )
-  .config({
-    treaty,
-    secret: ({ env }) => env.PLUV_AUTH_SECRET,
-    // Optional: Context that will be made available in event
-    // handlers and procedures
-    context: ({ env }) => ({
-      db: new Database(env.DATABASE_URL),
-    }),
-    // Optional: If you want to enable development logging
-    debug: true,
-  });
-
-export const ioServer = io.server({
-  // Only if you're using storage (`treaty.storage`)
-  getInitialStorage: async ({ room, context }) => {
-    const { db } = context;
-
-    // Stubbed example DB query
-    const rows = await db.sql(
-      "SELECT storage FROM room WHERE name = ?;",
-      [room]
-    );
-    const storage = rows[0]?.storage ?? null;
-
-    return storage;
-  },
-  // Optional: Triggered when a room is destroyed. Use for cleanup if needed.
-  // This event does NOT include encodedState to prevent accidentally saving
-  // empty or uninitialized storage data.
-  onRoomDestroyed: async ({ room }) => {
-    // Room destroyed - use for cleanup if needed
-  },
-  // Optional: Only if you want to run code when storage is destroyed,
-  // such as saving the last storage state. Only fires when storage was
-  // initialized via initializeSession
-  onStorageDestroyed: async ({ room, encodedState, context }) => {
-    // Upsert the db room with last storage state
-  },
+export const treaty = createTreaty({
+  user: z.object({
+    id: z.string(),
+    name: z.string(),
+  }),
 });
 ```
 
-### Attach to a RoomDurableObject
+```ts
+// server/io.ts
+import { createIO } from "@pluv/io";
+import { infer, platformCloudflare } from "@pluv/platform-cloudflare";
+import { treaty } from "../shared/treaty";
 
-Next, create a `RoomDurableObject` and attach our new `PluvServer` to the `RoomDurableObject`. Open the object with `idFromName(room)` or `getByName(room)`, and use `state.id.name` as the room id. That string is what `createToken` receives as `room`. `state.id.toString()` is the hex id, and a token minted with the room name will not match it. A room that already stores data under the hex id should keep using that id.
+export type Env = {
+  PLUV_AUTH_SECRET: string;
+};
+
+// Defined outside createIO so TypeScript can infer the Env type.
+const types = infer((i) => ({ env: i<Env> }));
+
+export const io = createIO()
+  .platform(platformCloudflare({ types }))
+  .config({
+    treaty,
+    secret: ({ env }) => env.PLUV_AUTH_SECRET,
+  });
+
+export const ioServer = io.server();
+```
+
+When the treaty includes storage, pass `getInitialStorage`. [Loading storage](/docs/guides/storage/loading) shows that callback, plus `onRoomDestroyed` and `onStorageDestroyed`.
+
+## Attach it to a Durable Object
+
+Open the object with `idFromName(room)` or `getByName(room)`. The room id is `state.id.name`. A token minted with that name will not match `state.id.toString()`.
 
 ```ts
 // server/RoomDurableObject.ts
-
 import { manageSessions, type RoomSessionManager } from "@pluv/io";
 import { DurableObject } from "cloudflare:workers";
 import { Env, ioServer } from "./io";
@@ -138,17 +88,14 @@ export class RoomDurableObject extends DurableObject<Env> {
   public async webSocketClose(
     ws: WebSocket,
     code: number,
-    reason: string
+    reason: string,
   ): Promise<void> {
     const handler = this._sessions.onClose(ws);
 
     await handler({ code, reason });
   }
 
-  public async webSocketError(
-    ws: WebSocket,
-    error: unknown
-  ): Promise<void> {
+  public async webSocketError(ws: WebSocket, error: unknown): Promise<void> {
     const handler = this._sessions.onError(ws);
     const eventError = error instanceof Error ? error : new Error("Internal Error");
 
@@ -157,7 +104,7 @@ export class RoomDurableObject extends DurableObject<Env> {
 
   public async webSocketMessage(
     ws: WebSocket,
-    message: string | ArrayBuffer
+    message: string | ArrayBuffer,
   ): Promise<void> {
     const handler = this._sessions.onMessage(ws);
 
@@ -169,88 +116,79 @@ export class RoomDurableObject extends DurableObject<Env> {
       return new Response("Expected WebSocket", { status: 400 });
     }
 
-    const alarm = await this.ctx.storage.getAlarm();
-    if (alarm !== null) await this.ctx.storage.setAlarm(Date.now() + 60_000);
-
     const { 0: client, 1: server } = new WebSocketPair();
-
-    // Only needed when the server requires a room token
     const token = new URL(request.url).searchParams.get("token");
+
     await this._sessions.register(server, { env: this.env, request, token });
 
     return new Response(null, { status: 101, webSocket: client });
   }
-
-  // Recommended to run garbage collection periodically due to edge cases around
-  // WebSocket hibernation
-  public async alarm(alarmInfo?: AlarmInvocationInfo): Promise<void> {
-    await this._sessions.garbageCollect();
-    await this.ctx.storage.setAlarm(Date.now() + 60_000);
-  }
 }
 ```
 
-### Forward request to RoomDurableObject
-
-Lastly, integrate your `RoomDurableObject` with your Cloudflare Worker's default handler:
+Bind `RoomDurableObject` in your Wrangler config, then forward the auth request and the websocket to it.
 
 ```ts
 // server/index.ts
 import { Hono } from "hono";
 import { ioServer } from "./io";
 
-// Bind this in your wrangler.jsonc file
 export { RoomDurableObject } from "./RoomDurableObject";
 
+type Env = {
+  PLUV_AUTH_SECRET: string;
+  rooms: DurableObjectNamespace<RoomDurableObject>;
+};
+
 const app = new Hono<{ Bindings: Env }>()
-  // When the server requires a room token
   .get("/api/pluv/auth", async (c) => {
     const room = c.req.query("room") as string;
-
     const request = c.req.raw;
-    // Example stub. However you get the authed user here
     const user = await getUser(request);
     const token = await ioServer.createToken({
       user,
       env: c.env,
       request,
-      room
+      room,
     });
 
     return c.text(token, 200);
   })
-  // Setup your websocket request handler
   .get("/api/pluv/room", async (c) => {
     const roomId = c.req.query("room") as string;
+    const id = c.env.rooms.idFromName(roomId);
 
-    // Assuming wrangler.toml:
-    // [durable_objects]
-    // bindings = [{ name = "rooms", class_name = "RoomDurableObject" }]
-    const durableObjectId = c.env.rooms.idFromName(roomId);
-    const room = c.env.rooms.get(durableObjectId);
-
-    return room.fetch(c.req.raw);
+    return c.env.rooms.get(id).fetch(c.req.raw);
   });
 
 export default { fetch: app.fetch };
 ```
 
-### Create the client bundle
+`getUser` is your own check for who is allowed into the room. [Authorization](/docs/guides/authorization) covers that endpoint in more detail.
+
+The Wrangler binding looks like this:
+
+```json
+{
+  "durable_objects": {
+    "bindings": [{ "name": "rooms", "class_name": "RoomDurableObject" }]
+  }
+}
+```
+
+## Connect a client
 
 ```ts
 // frontend/pluv.ts
-
 "use client";
 
 import { createClient } from "@pluv/client";
-import { yjs } from "@pluv/crdt-yjs";
 import { createBundle } from "@pluv/react";
-
-// Use a type-import, since this will be used on the frontend
-import type { ioServer } from "./server/pluv";
+import type { ioServer } from "../server/io";
+import { treaty } from "../shared/treaty";
 
 export const client = createClient<typeof ioServer>().config({
-  // Wherever your auth endpoint was
+  treaty,
   authEndpoint: ({ room }) => `/api/pluv/auth?room=${room}`,
   wsEndpoint: ({ room }) => {
     const host = document.location.host;
@@ -261,51 +199,18 @@ export const client = createClient<typeof ioServer>().config({
   },
 });
 
-// Destructure the bundle, as the app router will not allow accessing
-// properties of objects within server components (e.g. you are unable to
-// write pluv.PluvRoomProvider in a layout that is a server component)
-export const {
-  PluvRoomProvider,
-
-  usePresence,
-  useStorage,
-  useStorageField,
-  useMyself,
-  useOthers,
-  useRoom,
-  useTransact,
-
-  // ... Other values as needed
-
-  // Alternatively for things that will only be used in client components
-  // (i.e. not server components)
-  ...pluv,
-} = createBundle(client);
+// Destructure the bundle. A server component cannot read
+// pluv.PluvRoomProvider off the object.
+export const { PluvRoomProvider } = createBundle(client);
 ```
 
-### Wrap the PluvRoomProvider
-
-At the route the room's layout will be defined, wrap the page with the `PluvRoomProvider` that was destructured from the previous step. This is necessary to enable all other functions from `createBundle`.
+Wrap the page that should join the room. Hooks from `createBundle` work inside this provider.
 
 ```tsx
 import type { FC, ReactNode } from "react";
+import { PluvRoomProvider } from "./frontend/pluv";
 
-interface PageProps {
-  children?: ReactNode;
-  params: Promise<{ room: string }>;
-}
-
-const Page: FC<PageProps> = async (props) => {
-  const { room } = await params;
-
-  return (
-    <PluvRoomProvider room={room}>
-      {children}
-    </PluvRoomProvider>
-  );
+const Page: FC<{ children?: ReactNode; room: string }> = ({ children, room }) => {
+  return <PluvRoomProvider room={room}>{children}</PluvRoomProvider>;
 };
-
-export default Page;
 ```
-
-And that's it! With this, functions (e.g. hooks) from `createBundle` can be used for components within your provider.
