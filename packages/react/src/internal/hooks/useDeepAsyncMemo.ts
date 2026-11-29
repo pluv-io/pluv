@@ -43,6 +43,7 @@ export const useDeepAsyncMemo = <T>(
     // Used to prevent state updates after the component unmounts
     const isMountedRef = useRef(true);
 
+    // oxlint-disable react/exhaustive-effect-dependencies, react/set-state-in-effect, react-hooks/exhaustive-deps -- factory intentionally omitted; deps driven by isEqual
     useEffect(() => {
         isMountedRef.current = true;
 
@@ -104,7 +105,6 @@ export const useDeepAsyncMemo = <T>(
         return () => {
             isMountedRef.current = false;
         };
-        // oxlint-disable-next-line react-hooks/exhaustive-deps
     }, [
         /**
          * !HACK
@@ -115,6 +115,7 @@ export const useDeepAsyncMemo = <T>(
         // factory,
         isEqual,
     ]);
+    // oxlint-enable react/exhaustive-effect-dependencies, react/set-state-in-effect, react-hooks/exhaustive-deps
 
     return state;
 };

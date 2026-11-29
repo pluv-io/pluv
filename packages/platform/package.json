@@ -34,7 +34,7 @@
         "@pluv/types": "workspace:^"
     },
     "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261107.1",
+        "@cloudflare/workers-types": "^5.20261128.1",
         "@pluv/tsconfig": "workspace:^",
         "tsdown": "^0.23.7",
         "typescript": "7.1.0-beta"

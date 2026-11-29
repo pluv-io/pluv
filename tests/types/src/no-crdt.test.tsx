@@ -13,9 +13,9 @@ const treaty = createTreaty({
 });
 
 // @ts-expect-error presence schema is required for presence procedures
-void treaty.procedure.presence;
+type _NoPresenceProcedure = typeof treaty.procedure.presence;
 // @ts-expect-error storage schema is required for storage procedures
-void treaty.procedure.storage;
+type _NoStorageProcedure = typeof treaty.procedure.storage;
 
 const io = createIO().platform(platformCloudflare()).config({
     secret: "test-secret",
@@ -45,7 +45,7 @@ const presenceTreaty = createTreaty({
 
 expectTypeOf(presenceTreaty.procedure).toHaveProperty("presence");
 // @ts-expect-error storage schema is required for storage procedures
-void presenceTreaty.procedure.storage;
+type _NoStorageOnPresenceTreaty = typeof presenceTreaty.procedure.storage;
 
 const storageTreaty = createTreaty({
     user: z.object({ id: z.string() }),
@@ -56,7 +56,7 @@ const storageTreaty = createTreaty({
 
 expectTypeOf(storageTreaty.procedure).toHaveProperty("storage");
 // @ts-expect-error presence schema is required for presence procedures
-void storageTreaty.procedure.presence;
+type _NoPresenceOnStorageTreaty = typeof storageTreaty.procedure.presence;
 
 const addMessage = storageTreaty.procedure.storage.resolve((_, { storage }) => {
     storage.messages.push(["hello"]);
