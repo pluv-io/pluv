@@ -41,3 +41,5 @@ PLUV_API_TOKEN=… PLUV_ORGANIZATION=acme PLUV_PROJECT=rooms pluv deploy
 ```
 
 The organization and project come from `--org` and `--project`, then `PLUV_ORGANIZATION` and `PLUV_PROJECT`, then [`organization` and `project` in config](/docs/guides/cli/dev#config). In a terminal, `pluv deploy` can ask you to pick them when they are missing. Without a terminal, pass a flag, an env var, or config.
+
+For a push-to-deploy workflow, see [GitHub Actions](/docs/guides/github-actions).

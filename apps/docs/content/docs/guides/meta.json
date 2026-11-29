@@ -3,6 +3,7 @@
     "pages": [
         "treaty",
         "cli",
+        "github-actions",
         "authorization",
         "create-client",
         "create-react-bundle",

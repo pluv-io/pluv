@@ -1,0 +1,73 @@
+---
+title: "GitHub Actions"
+description: "Deploy your room server from a workflow with pluv build and pluv deploy."
+---
+
+Add a workflow that runs on push, builds the server entry, and uploads it with the same commands you use locally: [`pluv build`](/docs/guides/cli/deploy#pluv-build), then [`pluv deploy`](/docs/guides/cli/deploy#pluv-deploy).
+
+GitHub runners do not have your saved `pluv login` session, and `pluv deploy` will not open interactive prompts there. Create an [account API token](/docs/guides/cli/authentication#account-api-token) and store it as a repository secret named `PLUV_API_TOKEN`.
+
+Use Node.js 26.4 or later on the job—the same requirement as the [CLI](/docs/guides/cli). The repo should already list `pluv` and `typescript` as dependencies.
+
+## Organization and project
+
+Locally, `pluv deploy` can ask which organization and project to use. In a workflow, set them ahead of time in `pluv.config.ts` or on the deploy step.
+
+Slugs in config keep the workflow to one secret:
+
+```ts
+import { defineConfig } from "pluv";
+
+export default defineConfig({
+    entry: "./src/io.ts",
+    organization: "acme",
+    project: "rooms",
+});
+```
+
+See [Environment](/docs/guides/cli/environment#files) for `PLUV_ORGANIZATION` and `PLUV_PROJECT` if you prefer to pass them on the deploy step instead.
+
+## Workflow
+
+Save this as `.github/workflows/pluv-deploy.yml` (adjust the branch if production is not `main`):
+
+```yaml
+name: Deploy room
+
+on:
+    push:
+        branches: [main]
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: "26"
+                  cache: "npm"
+
+            - run: npm ci
+
+            - run: npx pluv build
+
+            - run: npx pluv deploy
+              env:
+                  PLUV_API_TOKEN: ${{ secrets.PLUV_API_TOKEN }}
+```
+
+With pnpm or yarn, set `cache` on `setup-node` to match and replace the install and `npx` lines with what your repo already uses (`pnpm exec pluv`, and so on).
+
+### Org and project from GitHub variables
+
+To keep slugs out of git, add repository variables and extend the deploy step:
+
+```yaml
+            - run: npx pluv deploy
+              env:
+                  PLUV_API_TOKEN: ${{ secrets.PLUV_API_TOKEN }}
+                  PLUV_ORGANIZATION: ${{ vars.PLUV_ORGANIZATION }}
+                  PLUV_PROJECT: ${{ vars.PLUV_PROJECT }}
+```
