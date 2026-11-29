@@ -1,0 +1,25 @@
+---
+title: "CLI"
+description: "Commands for the pluv CLI: a local room server, build, and deploy."
+---
+
+`pluv` requires Node.js 26.4 or later. The server entry is a TypeScript module, and the project needs a `tsconfig.json`.
+
+```npm
+npm install pluv
+npm install --save-dev typescript
+```
+
+## Commands
+
+`pluv dev` serves room websockets on your machine. [Local development](/docs/guides/cli/dev)
+
+`pluv build` typechecks and bundles the server entry. [Build](/docs/guides/cli/deploy#pluv-build)
+
+`pluv deploy` uploads that bundle and makes it the active deployment. [Deploy](/docs/guides/cli/deploy#pluv-deploy)
+
+`pluv login` saves a 24-hour session. [Login](/docs/guides/cli/authentication#pluv-login)
+
+`pluv whoami` prints the account for the saved session. [Whoami](/docs/guides/cli/authentication#pluv-whoami)
+
+`pluv logout` deletes the saved session. [Logout](/docs/guides/cli/authentication#pluv-logout)

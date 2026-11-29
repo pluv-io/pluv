@@ -1,0 +1,26 @@
+---
+title: "Authentication"
+description: "Sign in with pluv login, or deploy with an account API token."
+---
+
+Hosted commands use a login session or an account API token. When both are set, `pluv deploy` uses `PLUV_API_TOKEN`. `pluv login` and `pluv logout` still use the session.
+
+## `pluv login`
+
+`pluv login` saves a session for 24 hours.
+
+`PLUV_SESSION_TOKEN` overrides that saved session. Set it in the shell or in an [environment file](/docs/guides/cli/environment#files).
+
+## `pluv whoami`
+
+`pluv whoami` prints the account for the saved session.
+
+## `pluv logout`
+
+`pluv logout` deletes the saved session.
+
+## Account API token
+
+`PLUV_API_TOKEN` is an account API token. Create one in the pluv dashboard under your organization's **Settings → API tokens**, with a policy that grants the access you need (for example **Deployments**). Set it in the shell or in an [environment file](/docs/guides/cli/environment#files).
+
+Use this for [deploy](/docs/guides/cli/deploy#pluv-deploy) in CI, where there is no saved login.

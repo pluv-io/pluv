@@ -1,0 +1,49 @@
+---
+title: "Local development"
+description: "Run a local room server with pluv dev."
+---
+
+`pluv dev` serves room websockets for a `@pluv/platform` server on your machine. Set the server module with [`entry`](#config) in `pluv.config.ts`.
+
+```bash
+pluv dev
+pluv dev ./src/io.ts --port 8787
+```
+
+Point the client at `ws://localhost:8787/api/pluv/room/${room}`.
+
+`pluv dev` does not typecheck. Run [`pluv build`](/docs/guides/cli/deploy#pluv-build) to check the entry. Saving the server module reloads the room code. Room storage is kept, and connected clients reconnect.
+
+The room only receives the [`env` map](/docs/guides/cli/environment#room) from config. The rest of the shell is not copied.
+
+## Config
+
+Add `pluv.config.ts` next to the command. `pluv.config.mts`, `pluv.config.js`, `pluv.config.mjs`, and `pluv.config.json` work too.
+
+```ts
+import { defineConfig } from "pluv";
+
+export default defineConfig({
+    entry: "./src/io.ts",
+    port: 8787,
+    organization: "acme",
+    project: "rooms",
+    env: {
+        DATABASE_URL: process.env.DATABASE_URL,
+    },
+});
+```
+
+`entry` is the module whose default export is the `io.server()` result. A path argument overrides it: `pluv dev ./src/io.ts`.
+
+| Field | Used by | Default |
+| --- | --- | --- |
+| `entry` | `dev`, `build` | `./pluv.ts` when no config file |
+| `port` | `dev` | `8787` |
+| `distDir` | `build` | `.pluv` (`build/server.js` inside it) |
+| `organization` | `deploy` | none |
+| `project` | `deploy` | none |
+| `env` | `dev` | `{}` |
+| `typescript.ignoreBuildErrors` | `build` | `false` |
+
+[Environment](/docs/guides/cli/environment) covers `.env` files and the `env` map copied onto the room.

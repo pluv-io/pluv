@@ -1,0 +1,43 @@
+---
+title: "Build and deploy"
+description: "Typecheck and bundle the server entry, then upload it with pluv deploy."
+---
+
+`pluv build` typechecks and bundles the server entry. `pluv deploy` uploads that file and makes it the active deployment. Run the build first. [Authentication](/docs/guides/cli/authentication) covers the login session and `PLUV_API_TOKEN`.
+
+## `pluv build`
+
+Typechecks the server entry, then bundles it for upload.
+
+```bash
+pluv build
+pluv build ./src/io.ts
+pluv build --no-typecheck
+```
+
+The check uses the project's `typescript` and the nearest `tsconfig.json`. `--no-typecheck` skips the check for that run. `typescript.ignoreBuildErrors` skips type errors from config. The entry still has to be TypeScript.
+
+```ts
+export default defineConfig({
+    entry: "./src/io.ts",
+    typescript: {
+        ignoreBuildErrors: true,
+    },
+});
+```
+
+The artifact is `.pluv/build/server.js`. The bundle does not include `process.env`. See [Environment](/docs/guides/cli/environment#room).
+
+A hosted entry that only imports `@pluv/platform` does not need `@cloudflare/workers-types`. Add those types when the entry names Worker APIs such as `DurableObject` or `D1Database`. If typecheck and the bundle resolve different conditional exports, set `compilerOptions.customConditions` to `["workerd", "worker", "import"]` so they follow the same conditions the bundler uses.
+
+## `pluv deploy`
+
+```bash
+pluv login
+pluv deploy
+
+# CI, with no saved login
+PLUV_API_TOKEN=… PLUV_ORGANIZATION=acme PLUV_PROJECT=rooms pluv deploy
+```
+
+The organization and project come from `--org` and `--project`, then `PLUV_ORGANIZATION` and `PLUV_PROJECT`, then [`organization` and `project` in config](/docs/guides/cli/dev#config). In a terminal, `pluv deploy` can ask you to pick them when they are missing. Without a terminal, pass a flag, an env var, or config.

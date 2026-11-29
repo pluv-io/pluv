@@ -2,6 +2,7 @@
     "title": "Guides",
     "pages": [
         "treaty",
+        "cli",
         "authorization",
         "create-client",
         "create-react-bundle",
