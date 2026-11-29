@@ -63,6 +63,7 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
      * @description The `createIO()` instance this server was built from.
      */
     public get io(): PluvIO<SetKey<T, "events", {}>> {
+        // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- io is created by createIO(), stored on server config
         return this._config.io;
     }
 

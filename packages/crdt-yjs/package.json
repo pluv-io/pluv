@@ -33,9 +33,9 @@
     "dependencies": {
         "@pluv/crdt": "workspace:^",
         "@pluv/types": "workspace:^",
-        "@types/node": "^26.6.6",
-        "js-base64": "^3.9.6",
-        "lib0": "^0.2.119"
+        "@types/node": "^26.6.11",
+        "js-base64": "^3.9.8",
+        "lib0": "^0.2.120"
     },
     "peerDependencies": {
         "yjs": "^13.0.0"
@@ -44,7 +44,7 @@
         "@pluv/tsconfig": "workspace:^",
         "tsdown": "^0.23.7",
         "typescript": "7.1.0-beta",
-        "vitest": "^5.1.0",
+        "vitest": "^5.1.2",
         "yjs": "^13.6.33"
     },
     "exports": {

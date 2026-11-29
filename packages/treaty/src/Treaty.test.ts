@@ -267,8 +267,9 @@ describe("TreatyPresenceProcedure.apply", () => {
     it("caches json after the first read", () => {
         let calls = 0;
         const procedure = new TreatyPresenceProcedure().resolve((_data, resolver) => {
-            void resolver.json;
-            void resolver.json;
+            const first = resolver.json;
+            const second = resolver.json;
+            expect(first).toEqual(second);
 
             return {};
         });
@@ -310,7 +311,7 @@ describe("TreatyPresenceProcedure.apply", () => {
     it("does not call doc.get", () => {
         let getCalls = 0;
         const procedure = new TreatyPresenceProcedure().resolve((_data, resolver) => {
-            void resolver.json;
+            const _json = resolver.json;
 
             return {};
         });

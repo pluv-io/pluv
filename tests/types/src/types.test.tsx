@@ -43,7 +43,7 @@ const select = treaty.procedure.presence
         }>();
         expectTypeOf(json.messages).toEqualTypeOf<readonly string[]>();
         // @ts-expect-error presence resolvers do not receive storage natives
-        void context.storage;
+        const _storage = context.storage;
 
         return { cursor: id ? { x: 0, y: 0 } : null };
     });
@@ -84,9 +84,9 @@ const loadMessage = treaty.procedure.storage
             readonly cursor: { readonly x: number; readonly y: number } | null;
         }>();
         // @ts-expect-error prepare does not receive the document
-        void context.storage;
+        const _storage = context.storage;
         // @ts-expect-error prepare does not receive document json
-        void context.json;
+        const _json = context.json;
 
         return { text };
     })
@@ -121,15 +121,17 @@ const io = createIO()
         context: ({ env, meta, state }) => ({ env, meta, state }),
     });
 
+const testRequest = new Request("https://pluv.io");
+
 void io.createToken({
     env: {},
-    request: {} as Request,
+    request: testRequest,
     room: "test-room",
     user: { id: "ada" },
 });
 void io.createToken({
     env: {},
-    request: {} as Request,
+    request: testRequest,
     room: "test-room",
     // @ts-expect-error operator tokens are minted with io.server().createToken
     kind: "operator",
@@ -184,14 +186,14 @@ const ioServer = io.server({
 
 void ioServer.createToken({
     env: {},
-    request: {} as Request,
+    request: testRequest,
     room: "test-room",
     kind: "operator",
     operator: { id: "staff", name: "Ada", email: "ada@pluv.io", imageUrl: null },
 });
 void ioServer.createToken({
     env: {},
-    request: {} as Request,
+    request: testRequest,
     room: "test-room",
     kind: "operator",
     operator: { id: "staff", name: "Ada", email: "ada@pluv.io", imageUrl: null },
