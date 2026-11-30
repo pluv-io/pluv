@@ -262,11 +262,11 @@ export class Treaty<
         );
     }
 
-    public toUserJson(): unknown {
+    public toUserOutputJsonSchema(): unknown {
         return toOutputJsonSchema(assertOutputJsonSchema(this.user));
     }
 
-    public toPresenceJson(): unknown {
+    public toPresenceOutputJsonSchema(): unknown {
         if (!this.presence) {
             throw new Error("Treaty has no presence schema");
         }
@@ -274,7 +274,7 @@ export class Treaty<
         return toOutputJsonSchema(assertOutputJsonSchema(this.presence));
     }
 
-    public toStorageJson(): unknown {
+    public toStorageSchemaAst(): unknown {
         const storage = this.storage as { toJSON?: () => unknown } | undefined;
 
         if (!storage || typeof storage.toJSON !== "function") {
@@ -284,7 +284,7 @@ export class Treaty<
         return storage.toJSON();
     }
 
-    public toProceduresJson(): TreatyProceduresJson<TPresenceProcedures, TStorageProcedures> {
+    public toProcedureSchemas(): TreatyProceduresJson<TPresenceProcedures, TStorageProcedures> {
         return {
             presence: this.toProcedureInputs(this._defs.procedures.presence),
             storage: this.toProcedureInputs(this._defs.procedures.storage),

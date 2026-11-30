@@ -87,8 +87,8 @@ describe("createTreaty", () => {
     it("serializes user and presence to JSON Schema", () => {
         const treaty = createTreaty({ user, presence });
 
-        expect(treaty.toUserJson()).toMatchObject({ type: "object" });
-        expect(treaty.toPresenceJson()).toMatchObject({ type: "object" });
+        expect(treaty.toUserOutputJsonSchema()).toMatchObject({ type: "object" });
+        expect(treaty.toPresenceOutputJsonSchema()).toMatchObject({ type: "object" });
     });
 
     it("serializes user and presence as the output schema", () => {
@@ -97,11 +97,11 @@ describe("createTreaty", () => {
             presence: z.object({ count: z.number().default(0) }),
         });
 
-        expect(treaty.toUserJson()).toMatchObject({
+        expect(treaty.toUserOutputJsonSchema()).toMatchObject({
             required: ["id", "name"],
             additionalProperties: false,
         });
-        expect(treaty.toPresenceJson()).toMatchObject({
+        expect(treaty.toPresenceOutputJsonSchema()).toMatchObject({
             required: ["count"],
             additionalProperties: false,
         });
@@ -110,8 +110,8 @@ describe("createTreaty", () => {
     it("throws when serializing optional treaty parts that are missing", () => {
         const treaty = createTreaty({ user });
 
-        expect(() => treaty.toPresenceJson()).toThrow("Treaty has no presence schema");
-        expect(() => treaty.toStorageJson()).toThrow("Treaty has no storage schema");
+        expect(() => treaty.toPresenceOutputJsonSchema()).toThrow("Treaty has no presence schema");
+        expect(() => treaty.toStorageSchemaAst()).toThrow("Treaty has no storage schema");
     });
 
     it("serializes storage when the factory implements toJSON", () => {
@@ -121,7 +121,7 @@ describe("createTreaty", () => {
 
         const treaty = createTreaty({ user, storage: storage as never });
 
-        expect(treaty.toStorageJson()).toEqual({ kind: "y.doc", shape: {} });
+        expect(treaty.toStorageSchemaAst()).toEqual({ kind: "y.doc", shape: {} });
     });
 
     it("serializes procedure inputs and throws when an input cannot", () => {
@@ -132,17 +132,17 @@ describe("createTreaty", () => {
         const touch = treaty.procedure.presence.resolve(() => ({}));
         const routed = treaty.router({ select, touch });
 
-        expect(routed.toProceduresJson().presence.select.input).toMatchObject({ type: "object" });
-        expect(routed.toProceduresJson().presence.select.description).toBeNull();
-        expect(routed.toProceduresJson().presence.touch.input).toBeNull();
-        expect(routed.toProceduresJson().presence.touch.description).toBeNull();
-        expect(routed.toProceduresJson().storage).toEqual({});
+        expect(routed.toProcedureSchemas().presence.select.input).toMatchObject({ type: "object" });
+        expect(routed.toProcedureSchemas().presence.select.description).toBeNull();
+        expect(routed.toProcedureSchemas().presence.touch.input).toBeNull();
+        expect(routed.toProcedureSchemas().presence.touch.description).toBeNull();
+        expect(routed.toProcedureSchemas().storage).toEqual({});
 
         const defaulted = treaty.procedure.presence
             .input(z.object({ id: z.string().default("x") }))
             .resolve(() => ({}));
 
-        const defaultedInput = treaty.router({ defaulted }).toProceduresJson().presence.defaulted
+        const defaultedInput = treaty.router({ defaulted }).toProcedureSchemas().presence.defaulted
             .input as { properties?: { id?: { default?: string } }; required?: string[] };
 
         expect(defaultedInput.properties?.id?.default).toBe("x");
@@ -160,8 +160,8 @@ describe("createTreaty", () => {
             .input(z.set(z.string()) as never)
             .resolve(() => ({}));
 
-        expect(() => treaty.router({ bad }).toProceduresJson()).toThrow(/Standard JSON Schema/);
-        expect(() => treaty.router({ unrepresentable }).toProceduresJson()).toThrow(
+        expect(() => treaty.router({ bad }).toProcedureSchemas()).toThrow(/Standard JSON Schema/);
+        expect(() => treaty.router({ unrepresentable }).toProcedureSchemas()).toThrow(
             "Set cannot be represented in JSON Schema",
         );
     });
@@ -174,8 +174,8 @@ describe("createTreaty", () => {
             .resolve(() => ({}));
         const routed = treaty.router({ select });
 
-        expect(routed.toProceduresJson().presence.select.description).toBe("Choose an item");
-        expect(routed.toProceduresJson().presence.select.input).toMatchObject({ type: "object" });
+        expect(routed.toProcedureSchemas().presence.select.description).toBe("Choose an item");
+        expect(routed.toProcedureSchemas().presence.select.input).toMatchObject({ type: "object" });
         expect(() => treaty.procedure.presence.describe("once").describe("twice")).toThrow(
             "Description was already defined for this procedure",
         );
@@ -192,7 +192,7 @@ describe("createTreaty", () => {
             .resolve(() => undefined);
 
         expect(
-            withStorage.router({ addMessage }).toProceduresJson().storage.addMessage,
+            withStorage.router({ addMessage }).toProcedureSchemas().storage.addMessage,
         ).toMatchObject({
             description: "Append a message",
             input: { type: "object" },
