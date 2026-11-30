@@ -232,10 +232,10 @@ export interface TreatyLike {
     user: StandardSchemaV1<unknown, BaseUser>;
     presence?: StandardSchemaV1<any, any> | undefined;
     storage?: CrdtDocFactory<any, any, any, any> | undefined;
-    toUserJson(): unknown;
-    toPresenceJson(): unknown;
-    toStorageJson(): unknown;
-    toProceduresJson(): TreatyProceduresJson<
+    toUserOutputJsonSchema(): unknown;
+    toPresenceOutputJsonSchema(): unknown;
+    toStorageSchemaAst(): unknown;
+    toProcedureSchemas(): TreatyProceduresJson<
         this["_defs"]["procedures"]["presence"],
         this["_defs"]["procedures"]["storage"]
     >;

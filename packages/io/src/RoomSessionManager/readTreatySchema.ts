@@ -12,15 +12,15 @@ export type TreatySchemaJson = {
 };
 
 export const readTreatySchema = (treaty: TreatyLike): TreatySchemaJson => {
-    const procedures = treaty.toProceduresJson();
+    const procedures = treaty.toProcedureSchemas();
 
     return {
-        user: treaty.toUserJson(),
+        user: treaty.toUserOutputJsonSchema(),
         presence: treaty.presence
-            ? { schema: treaty.toPresenceJson(), procedures: procedures.presence }
+            ? { schema: treaty.toPresenceOutputJsonSchema(), procedures: procedures.presence }
             : null,
         storage: treaty.storage
-            ? { schema: treaty.toStorageJson(), procedures: procedures.storage }
+            ? { schema: treaty.toStorageSchemaAst(), procedures: procedures.storage }
             : null,
     };
 };

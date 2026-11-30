@@ -105,8 +105,8 @@ export const treaty = t.router({ select, touch, addMessage });
 The same pieces are available on the treaty:
 
 ```ts
-treaty.toUserJson();
-treaty.toPresenceJson();
-treaty.toStorageJson();
-treaty.toProceduresJson();
+treaty.toUserOutputJsonSchema();
+treaty.toPresenceOutputJsonSchema();
+treaty.toStorageSchemaAst();
+treaty.toProcedureSchemas();
 ```
