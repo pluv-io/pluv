@@ -122,6 +122,7 @@ export type UsersPage<TIO extends IOLike> = {
     pageInfo: {
         endCursor: ListUsersCursor | null;
         hasNextPage: boolean;
+        totalCount: number;
     };
     users: ListUsersRow<TIO>[];
 };

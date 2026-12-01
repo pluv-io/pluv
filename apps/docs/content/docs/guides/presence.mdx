@@ -132,5 +132,5 @@ const room = useRoom();
 const result = await room.listUsers({ cursor: null, limit: 50 });
 if (!result.success) return;
 // result.users[number].data
-// result.pageInfo.hasNextPage / result.pageInfo.endCursor
+// result.pageInfo.hasNextPage / result.pageInfo.endCursor / result.pageInfo.totalCount
 ```

@@ -289,7 +289,11 @@ describe("IORoom operator sessions", () => {
         ]);
         expect(room.listUsers({ limit: 10 })).toEqual({
             success: true,
-            pageInfo: { endCursor: { kind: "user", id: "bob" }, hasNextPage: false },
+            pageInfo: {
+                endCursor: { kind: "user", id: "bob" },
+                hasNextPage: false,
+                totalCount: 2,
+            },
             users: [
                 { data: { id: "ada" }, kind: "user", operator: null },
                 { data: { id: "bob" }, kind: "user", operator: null },

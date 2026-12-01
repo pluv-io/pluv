@@ -112,7 +112,11 @@ describe("groupRoomUsers", () => {
         const first = __internal.listLiveUsers(sessions, { limit: 2 });
 
         expect(first).toEqual({
-            pageInfo: { endCursor: { kind: "user", id: "bob" }, hasNextPage: true },
+            pageInfo: {
+                endCursor: { kind: "user", id: "bob" },
+                hasNextPage: true,
+                totalCount: 3,
+            },
             users: [
                 { data: { id: "ada" }, kind: "user", operator: null },
                 { data: { id: "bob" }, kind: "user", operator: null },
@@ -125,7 +129,11 @@ describe("groupRoomUsers", () => {
         });
 
         expect(last).toEqual({
-            pageInfo: { endCursor: { kind: "user", id: "cara" }, hasNextPage: false },
+            pageInfo: {
+                endCursor: { kind: "user", id: "cara" },
+                hasNextPage: false,
+                totalCount: 3,
+            },
             users: [{ data: { id: "cara" }, kind: "user", operator: null }],
         });
 
@@ -135,7 +143,7 @@ describe("groupRoomUsers", () => {
         });
 
         expect(empty).toEqual({
-            pageInfo: { endCursor: null, hasNextPage: false },
+            pageInfo: { endCursor: null, hasNextPage: false, totalCount: 3 },
             users: [],
         });
     });

@@ -78,6 +78,7 @@ describe("IORoom listUsers", () => {
         expect(first.pageInfo).toEqual({
             endCursor: { kind: "user", id: "bob" },
             hasNextPage: true,
+            totalCount: 5,
         });
         expect(first.users[0]).not.toHaveProperty("presence");
         expect(first.users[0]).not.toHaveProperty("connectionIds");
@@ -92,6 +93,7 @@ describe("IORoom listUsers", () => {
             "drew",
         ]);
         expect(second.pageInfo.hasNextPage).toBe(true);
+        expect(second.pageInfo.totalCount).toBe(5);
 
         const last = await listUsers(room, requester, {
             cursor: second.pageInfo.endCursor,
@@ -153,6 +155,7 @@ describe("IORoom listUsers", () => {
         expect(page.pageInfo).toEqual({
             endCursor: { kind: "user", id: "bob" },
             hasNextPage: false,
+            totalCount: 2,
         });
     });
 
@@ -202,7 +205,7 @@ describe("IORoom listUsers", () => {
         });
 
         expect(page.users).toEqual([]);
-        expect(page.pageInfo).toEqual({ endCursor: null, hasNextPage: false });
+        expect(page.pageInfo).toEqual({ endCursor: null, hasNextPage: false, totalCount: 1 });
     });
 
     it("exposes the same page on the server room without the websocket protocol", async () => {
@@ -221,7 +224,7 @@ describe("IORoom listUsers", () => {
 
         expect(first).toEqual({
             success: true,
-            pageInfo: { endCursor: { kind: "user", id: "bob" }, hasNextPage: true },
+            pageInfo: { endCursor: { kind: "user", id: "bob" }, hasNextPage: true, totalCount: 3 },
             users: [
                 { data: { id: "ada" }, kind: "user", operator: null },
                 { data: { id: "bob" }, kind: "user", operator: null },
@@ -234,7 +237,11 @@ describe("IORoom listUsers", () => {
 
         expect(second).toEqual({
             success: true,
-            pageInfo: { endCursor: { kind: "user", id: "cara" }, hasNextPage: false },
+            pageInfo: {
+                endCursor: { kind: "user", id: "cara" },
+                hasNextPage: false,
+                totalCount: 3,
+            },
             users: [{ data: { id: "cara" }, kind: "user", operator: null }],
         });
 
@@ -269,7 +276,7 @@ describe("IORoom listUsers", () => {
 
         expect(first).toEqual({
             success: true,
-            pageInfo: { endCursor: { kind: "user", id: "bob" }, hasNextPage: true },
+            pageInfo: { endCursor: { kind: "user", id: "bob" }, hasNextPage: true, totalCount: 3 },
             users: [
                 { data: { id: "ada" }, kind: "user", operator: null },
                 { data: { id: "bob" }, kind: "user", operator: null },
@@ -286,17 +293,25 @@ describe("IORoom listUsers", () => {
 
         expect(second).toEqual({
             success: true,
-            pageInfo: { endCursor: { kind: "operator", id: "ada" }, hasNextPage: false },
+            pageInfo: {
+                endCursor: { kind: "operator", id: "ada" },
+                hasNextPage: false,
+                totalCount: 3,
+            },
             users: [{ data: { id: "ada" }, kind: "operator", operator: operatorProfile }],
         });
         expect(room.listUsers({ kinds: ["operator"] })).toEqual({
             success: true,
-            pageInfo: { endCursor: { kind: "operator", id: "ada" }, hasNextPage: false },
+            pageInfo: {
+                endCursor: { kind: "operator", id: "ada" },
+                hasNextPage: false,
+                totalCount: 1,
+            },
             users: [{ data: { id: "ada" }, kind: "operator", operator: operatorProfile }],
         });
         expect(room.listUsers({ kinds: [] })).toEqual({
             success: true,
-            pageInfo: { endCursor: null, hasNextPage: false },
+            pageInfo: { endCursor: null, hasNextPage: false, totalCount: 0 },
             users: [],
         });
     });

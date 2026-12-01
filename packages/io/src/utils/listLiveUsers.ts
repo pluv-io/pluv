@@ -31,7 +31,7 @@ export const listLiveUsers = (
     sessions: readonly WebSocketSession<any>[],
     options: { cursor?: ListUsersCursor | null; kinds?: readonly ParticipantKind[]; limit: number },
 ): {
-    pageInfo: { endCursor: ListUsersCursor | null; hasNextPage: boolean };
+    pageInfo: { endCursor: ListUsersCursor | null; hasNextPage: boolean; totalCount: number };
     users: { data: JsonObject; kind: ParticipantKind; operator: OperatorUser | null }[];
 } => {
     const rows = groupLiveUsers(sessions, {
@@ -55,7 +55,7 @@ export const listLiveUsers = (
     const endCursor = last ? { kind: last.kind, id: last.key } : null;
 
     return {
-        pageInfo: { endCursor, hasNextPage },
+        pageInfo: { endCursor, hasNextPage, totalCount: rows.length },
         users: slice.map((row) => ({
             data: row.data,
             kind: row.kind,

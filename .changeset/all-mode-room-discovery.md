@@ -44,7 +44,7 @@ const viewers = useRoomStats((stats) => stats.userCount);
 const stats = room.getRoomStats(); // { connectionCount, userCount }
 ```
 
-- `room.listUsers({ cursor, limit })` pages everyone currently in the room (including you), identities only, on both the client room and server `IORoom`. It is not a live store: people who join or leave while you page can be skipped or duplicated. `limit` defaults to 50 and must be an integer from 1 to 100. Returns `{ success: true, users, pageInfo }` or `{ success: false, error: { code, message } }`. Client `listUsers` can also fail with `FAILED` if the request times out.
+- `room.listUsers({ cursor, limit })` pages everyone currently in the room (including you), identities only, on both the client room and server `IORoom`. It is not a live store: people who join or leave while you page can be skipped or duplicated. `limit` defaults to 50 and must be an integer from 1 to 100. Returns `{ success: true, users, pageInfo }` or `{ success: false, error: { code, message } }`. `pageInfo` includes `totalCount` (distinct `(kind, id)` rows for the same `kinds` filter as the page, for that fetch). Client `listUsers` can also fail with `FAILED` if the request times out.
 
 ```ts
 const room = useRoom();
@@ -64,7 +64,7 @@ const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
     },
 });
 // result.users: { data }[]
-// result.pageInfo: { endCursor, hasNextPage }
+// result.pageInfo: { endCursor, hasNextPage, totalCount }
 ```
 
 - Rooms default `maxConnections` to 256. Extra sockets are rejected. Raise `limits.maxConnections` for larger rooms; large values also require `limits.dangerouslyAllowHighPresenceFanout: true`.

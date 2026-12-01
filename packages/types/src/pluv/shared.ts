@@ -147,6 +147,7 @@ export type BaseIOEventRecord<TAuthorize extends IOAuthorize<any>> = {
               pageInfo: {
                   endCursor: ListUsersCursor | null;
                   hasNextPage: boolean;
+                  totalCount: number;
               };
               users: ParticipantRecord<InferIOAuthorizeUser<TAuthorize>>[];
           }

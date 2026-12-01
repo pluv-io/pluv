@@ -314,6 +314,7 @@ if (listUsersResult.success) {
         id: string;
     } | null>();
     expectTypeOf(listUsersResult.pageInfo.hasNextPage).toEqualTypeOf<boolean>();
+    expectTypeOf(listUsersResult.pageInfo.totalCount).toEqualTypeOf<number>();
 } else {
     expectTypeOf(listUsersResult.error.code).toEqualTypeOf<
         "FAILED" | "INVALID_LIMIT" | "NOT_CONNECTED"
