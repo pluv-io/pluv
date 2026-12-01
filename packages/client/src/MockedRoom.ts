@@ -329,6 +329,7 @@ export class MockedRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLi
             pageInfo: {
                 endCursor: last ? { kind: last.kind, id: String(last.data.id) } : null,
                 hasNextPage: false,
+                totalCount: users.length,
             },
             users,
         });

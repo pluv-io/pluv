@@ -134,7 +134,11 @@ describe("IORoom hibernation", () => {
         expect(room.getSize()).toBe(1);
         expect(room.listUsers()).toEqual({
             success: true,
-            pageInfo: { endCursor: { kind: "user", id: "ada" }, hasNextPage: false },
+            pageInfo: {
+                endCursor: { kind: "user", id: "ada" },
+                hasNextPage: false,
+                totalCount: 1,
+            },
             users: [{ data: { id: "ada" }, kind: "user", operator: null }],
         });
 
@@ -144,7 +148,11 @@ describe("IORoom hibernation", () => {
         expect(room.getSize()).toBe(2);
         expect(room.listUsers({ limit: 10 })).toEqual({
             success: true,
-            pageInfo: { endCursor: { kind: "user", id: "bob" }, hasNextPage: false },
+            pageInfo: {
+                endCursor: { kind: "user", id: "bob" },
+                hasNextPage: false,
+                totalCount: 2,
+            },
             users: [
                 { data: { id: "ada" }, kind: "user", operator: null },
                 { data: { id: "bob" }, kind: "user", operator: null },
@@ -210,7 +218,7 @@ describe("IORoom hibernation", () => {
         expect(room.getSize()).toBe(1);
         expect(room.listUsers()).toEqual({
             success: true,
-            pageInfo: { endCursor: null, hasNextPage: false },
+            pageInfo: { endCursor: null, hasNextPage: false, totalCount: 0 },
             users: [],
         });
 
@@ -218,7 +226,11 @@ describe("IORoom hibernation", () => {
 
         expect(room.listUsers()).toEqual({
             success: true,
-            pageInfo: { endCursor: { kind: "user", id: "bob" }, hasNextPage: false },
+            pageInfo: {
+                endCursor: { kind: "user", id: "bob" },
+                hasNextPage: false,
+                totalCount: 1,
+            },
             users: [{ data: { id: "bob" }, kind: "user", operator: null }],
         });
         expect(lastMessage(observer, "$registered").data.stats.operator).toEqual({
