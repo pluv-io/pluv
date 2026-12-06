@@ -20,6 +20,7 @@ import type {
     OthersSubscriptionCallback,
     PresenceProcedureProxy,
     RoomError,
+    ServerRoomProxy,
     RoomErrorSubscriptionCallback,
     RoomEventListenerMap,
     ParticipantKindOptions,
@@ -43,7 +44,14 @@ import { ConnectionState, StorageState } from "@pluv/types";
 import { makeSubject, subscribe } from "wonka";
 import type { AbstractStorageStore } from "./AbstractStorageStore";
 import type { ClientDefs } from "./ClientDefs";
-import { LIST_USERS_DEFAULT_LIMIT, LIST_USERS_MAX_LIMIT, LIST_USERS_TIMEOUT_MS } from "./constants";
+import {
+    LIST_USERS_DEFAULT_LIMIT,
+    LIST_USERS_MAX_LIMIT,
+    LIST_USERS_TIMEOUT_MS,
+    SERVER_PRESENCE_PROCEDURE_TIMEOUT_MS,
+    SERVER_STORAGE_PROCEDURE_TIMEOUT_MS,
+} from "./constants";
+import { createNamedProcedureProxy } from "./createNamedProcedureProxy";
 import type { CrdtManagerOptions } from "./CrdtManager";
 import { CrdtManager } from "./CrdtManager";
 import { CrdtNotifier } from "./CrdtNotifier";
@@ -575,6 +583,11 @@ export class PluvRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLike
 
         return promise;
     };
+
+    public readonly server = {
+        presence: createNamedProcedureProxy((name, data) => this._invokeServerPresence(name, data)),
+        storage: createNamedProcedureProxy((name, data) => this._invokeServerStorage(name, data)),
+    } as ServerRoomProxy<TDefs["treaty"], InferClientPresence<TDefs> | null>;
 
     public presence = new Proxy(
         async (name: string, data: unknown): Promise<void> => {
@@ -1484,6 +1497,63 @@ export class PluvRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLike
         this._setRoomStats(data);
     }
 
+    private _handleServerPresenceProcedureResult(message: IOEventMessage<TDefs["io"]>): void {
+        const data = message.data as BaseIOEventRecord<
+            InferIOAuthorize<TDefs["io"]>
+        >["$presenceProcedureResult"];
+
+        if (!data.success) {
+            this._requests.complete(data.requestId, {
+                ok: false,
+                message: data.error.message,
+            });
+
+            return;
+        }
+
+        const completed = this._requests.complete(data.requestId, {
+            ok: true,
+            value: data.presence,
+        });
+
+        if (!completed) return;
+
+        if (data.presence === null) return;
+
+        const presenceSeq = data.seq.presence;
+
+        if (typeof presenceSeq !== "number") return;
+
+        const updated = this._usersManager.tryApplyMyPresenceFromServerProcedure(
+            data.presence as Partial<InferClientPresence<TDefs>>,
+            presenceSeq,
+        );
+
+        if (!updated) return;
+
+        this._stateNotifier.subjects["my-presence"].next(updated);
+        const myself = this._usersManager.myself;
+
+        if (myself) this._stateNotifier.subjects.myself.next(myself);
+    }
+
+    private _handleServerStorageProcedureResult(message: IOEventMessage<TDefs["io"]>): void {
+        const data = message.data as BaseIOEventRecord<
+            InferIOAuthorize<TDefs["io"]>
+        >["$storageProcedureResult"];
+
+        if (!data.success) {
+            this._requests.complete(data.requestId, {
+                ok: false,
+                message: data.error.message,
+            });
+
+            return;
+        }
+
+        this._requests.complete(data.requestId, { ok: true, value: undefined });
+    }
+
     private _handleUsersPage(message: IOEventMessage<TDefs["io"]>): void {
         const data = message.data as BaseIOEventRecord<InferIOAuthorize<TDefs["io"]>>["$usersPage"];
 
@@ -1758,6 +1828,14 @@ export class PluvRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLike
                 this._handleUserJoinedMessage(message);
                 return;
             }
+            case "$presenceProcedureResult": {
+                this._handleServerPresenceProcedureResult(message);
+                return;
+            }
+            case "$storageProcedureResult": {
+                this._handleServerStorageProcedureResult(message);
+                return;
+            }
             case "$usersPage": {
                 this._handleUsersPage(message);
                 return;
@@ -1904,6 +1982,78 @@ export class PluvRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLike
         >;
 
         await this.connect(...params);
+    }
+
+    private _assertServerProcedureReady(options?: { storage?: boolean }): void {
+        if (!this._state.webSocket || this._state.connection.state !== ConnectionState.Open) {
+            throw new Error("Room is not connected");
+        }
+
+        if (!this._usersManager.myself) {
+            throw new Error("Cannot run a treaty procedure before the local user is available");
+        }
+
+        if (options?.storage && !this.getStorageLoaded()) {
+            throw new Error("Cannot run a treaty storage procedure until storage is loaded");
+        }
+    }
+
+    private async _requestServerProcedure<TValue>(params: {
+        data: unknown;
+        name: string;
+        timeoutMessage: string;
+        timeoutMs: number;
+        type: "$invokePresenceProcedure" | "$invokeStorageProcedure";
+    }): Promise<TValue> {
+        const { promise, requestId } = this._requests.request<
+            { ok: true; value: TValue } | { ok: false; message: string }
+        >({
+            onAbort: () => ({ ok: false, message: "Room is not connected" }),
+            onTimeout: () => ({ ok: false, message: params.timeoutMessage }),
+            timeoutMs: params.timeoutMs,
+        });
+
+        this._sendMessage({
+            type: params.type,
+            data: {
+                name: params.name,
+                data: params.data ?? {},
+                requestId,
+            },
+        });
+
+        const result = await promise;
+
+        if (!result.ok) throw new Error(result.message);
+
+        return result.value;
+    }
+
+    private async _invokeServerPresence(
+        name: string,
+        data: unknown,
+    ): Promise<InferClientPresence<TDefs> | null> {
+        this._assertServerProcedureReady();
+
+        return await this._requestServerProcedure<InferClientPresence<TDefs> | null>({
+            data,
+            name,
+            timeoutMessage: "server presence procedure timed out",
+            timeoutMs: SERVER_PRESENCE_PROCEDURE_TIMEOUT_MS,
+            type: "$invokePresenceProcedure",
+        });
+    }
+
+    private async _invokeServerStorage(name: string, data: unknown): Promise<void> {
+        this._assertServerProcedureReady({ storage: true });
+
+        await this._requestServerProcedure<void>({
+            data,
+            name,
+            timeoutMessage: "server storage procedure timed out",
+            timeoutMs: SERVER_STORAGE_PROCEDURE_TIMEOUT_MS,
+            type: "$invokeStorageProcedure",
+        });
     }
 
     private async _runPresenceProcedure(name: string, data: unknown): Promise<void> {

@@ -2,9 +2,11 @@ import type { IODefs, SetKey } from "./IODefs";
 import { PluvRouter } from "./PluvRouter";
 import { createSessionRouter } from "./createSessionRouter";
 import { createStorageRouter } from "./createStorageRouter";
+import { unconfiguredSessionProtocolHost, type SessionProtocolHost } from "./sessionRpc";
 import type { IOStorageSnapshotEvent, PluvIOLimits } from "./types";
 
 export type CreateBaseRouterParams<T extends IODefs = IODefs> = {
+    host?: SessionProtocolHost<T>;
     limits: Pick<PluvIOLimits, "presenceMaxSize" | "storageMaxSize">;
     logDebug?: (...data: any[]) => void;
     onStorageSnapshot: (event: IOStorageSnapshotEvent<T>) => void;
@@ -22,7 +24,10 @@ export const createBaseRouter = <T extends IODefs = IODefs>(
     params: CreateBaseRouterParams<T>,
 ): BaseRouter<T> => {
     return PluvRouter.merge(
-        createSessionRouter(params),
+        createSessionRouter({
+            host: params.host ?? unconfiguredSessionProtocolHost<T>(),
+            limits: params.limits,
+        }),
         createStorageRouter(params),
     ) as BaseRouter<T>;
 };

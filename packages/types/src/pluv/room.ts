@@ -1,5 +1,5 @@
 import type { Subject } from "wonka";
-import type { Id } from "../general";
+import type { Id, JsonObject } from "../general";
 import type { CrdtDocLike } from "./crdt";
 import type { ConnectionState, StorageState } from "./enums";
 import type {
@@ -196,6 +196,37 @@ export type StorageProcedureProxy<
     ) => void;
 };
 
+export type ServerPresenceProcedureProxy<
+    TProcedures extends Record<string, TreatyProcedureLike<"presence">> = {},
+    TPresence = JsonObject | null,
+> = (<TName extends Extract<keyof TProcedures, string>>(
+    name: TName,
+    data: InferTreatyProcedureInput<TProcedures[TName]>,
+) => Promise<TPresence>) & {
+    [TName in Extract<keyof TProcedures, string>]: (
+        data: InferTreatyProcedureInput<TProcedures[TName]>,
+    ) => Promise<TPresence>;
+};
+
+export type ServerStorageProcedureProxy<
+    TProcedures extends Record<string, TreatyProcedureLike<"storage">> = {},
+> = (<TName extends Extract<keyof TProcedures, string>>(
+    name: TName,
+    data: InferTreatyProcedureInput<TProcedures[TName]>,
+) => Promise<void>) & {
+    [TName in Extract<keyof TProcedures, string>]: (
+        data: InferTreatyProcedureInput<TProcedures[TName]>,
+    ) => Promise<void>;
+};
+
+export type ServerRoomProxy<
+    TTreaty extends TreatyLike = TreatyLike,
+    TPresence = JsonObject | null,
+> = {
+    presence: ServerPresenceProcedureProxy<TTreaty["_defs"]["procedures"]["presence"], TPresence>;
+    storage: ServerStorageProcedureProxy<TTreaty["_defs"]["procedures"]["storage"]>;
+};
+
 export type PublicEventKey<TEvents> = Exclude<Extract<keyof TEvents, string>, `$${string}`>;
 
 export type EventNotifierSubscriptionCallback<
@@ -279,6 +310,7 @@ export interface RoomLike<
     id: string;
     broadcast: BroadcastProxy<TIO>;
     presence: PresenceProcedureProxy<TTreaty["_defs"]["procedures"]["presence"]>;
+    server: ServerRoomProxy<TTreaty, TPresence | null>;
     storage: StorageProcedureProxy<TTreaty["_defs"]["procedures"]["storage"]>;
 
     addEventListener<TKind extends keyof RoomEventListenerMap>(

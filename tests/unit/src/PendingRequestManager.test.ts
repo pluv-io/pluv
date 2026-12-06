@@ -32,6 +32,27 @@ describe("PendingRequestManager", () => {
         }
     });
 
+    it("ignores a late reply after the client timeout fired", async () => {
+        vi.useFakeTimers();
+
+        try {
+            const pending = new PendingRequestManager();
+            const { promise, requestId } = pending.request({
+                onAbort: () => "abort",
+                onTimeout: () => "timeout",
+                timeoutMs: 1_000,
+            });
+
+            await vi.advanceTimersByTimeAsync(1_000);
+
+            await expect(promise).resolves.toBe("timeout");
+            expect(pending.complete(requestId, "late")).toBe(false);
+            expect(pending.size).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("failAll settles every waiter with its own abort result", async () => {
         const pending = new PendingRequestManager();
         const first = pending.request({

@@ -1,4 +1,4 @@
-import { manageSessions } from "@pluv/io";
+import { manageSessions, type SessionRoom } from "@pluv/io";
 import { s } from "@pluv/crdt";
 import { yjs } from "@pluv/crdt-yjs";
 import { createTreaty } from "@pluv/treaty";
@@ -1007,5 +1007,277 @@ describe("IORoom treaty invoke", () => {
 
         expect(room.getSize()).toBe(1);
         expect(lastMessage(first, "$exit").data.sessionId).toBe("session-2");
+    });
+});
+
+describe("IORoom server treaty wire invoke", () => {
+    const createSupervisorShapedSessions = (roomId: string) => {
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({ getInitialStorage: () => null });
+        const facet = server.createRoom(roomId);
+        const userTreaty = new Proxy(treaty, {
+            get() {
+                throw new Error("The room supervisor does not read the user treaty.");
+            },
+        });
+        const hostedRoom: SessionRoom<(typeof facet)["_defs"]> = {
+            id: facet.id,
+            get limits() {
+                return facet.limits;
+            },
+            treaty: userTreaty,
+            "~": facet["~"],
+        };
+
+        return {
+            facet,
+            io,
+            room: manageSessions(hostedRoom, facet._defs.platform),
+        };
+    };
+
+    const send = async (
+        room: {
+            onMessage: (socket: TestSocket) => (event: { data: string }) => Promise<void>;
+        },
+        socket: TestSocket,
+        type: string,
+        data: Record<string, unknown>,
+    ): Promise<void> => {
+        await room.onMessage(socket)({
+            data: JSON.stringify({ type, data }),
+        });
+    };
+
+    it("runs a presence wire invoke when treaty is a supervisor stub", async () => {
+        const { io, room } = createSupervisorShapedSessions("wire-presence-hosted-shaped");
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io, user: { id: "ada" } });
+        await initializeSession(room, socket, { selectionId: null });
+
+        await send(room, socket, "$invokePresenceProcedure", {
+            name: "select",
+            data: { id: "item-hosted" },
+            requestId: "presence-hosted",
+        });
+
+        const presenceResult = lastMessage(socket, "$presenceProcedureResult").data as {
+            seq: { presence: number };
+        };
+
+        expect(presenceResult).toMatchObject({
+            requestId: "presence-hosted",
+            success: true,
+            presence: { selectionId: "item-hosted" },
+        });
+        expect(typeof presenceResult.seq.presence).toBe("number");
+    });
+
+    it("runs a storage wire invoke when treaty is a supervisor stub", async () => {
+        const { io, room } = createSupervisorShapedSessions("wire-storage-hosted-shaped");
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io, user: { id: "ada" } });
+        await initializeSession(room, socket, { selectionId: null });
+
+        await send(room, socket, "$invokeStorageProcedure", {
+            name: "addMessage",
+            data: { text: "hosted" },
+            requestId: "storage-hosted",
+        });
+        await waitForStorageSnapshot();
+
+        expect(lastMessage(socket, "$storageProcedureResult").data).toMatchObject({
+            requestId: "storage-hosted",
+            success: true,
+        });
+        expect(socket.messages.some((message) => message.type === "$storageUpdated")).toBe(true);
+    });
+
+    it("runs a presence procedure for the socket and replies to that request", async () => {
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({ getInitialStorage: () => null });
+        const room = manageSessions(server.createRoom("wire-presence"));
+        const first = new TestSocket("session-1");
+        const second = new TestSocket("session-2");
+
+        await registerAuthorized(room, first, { io, user: { id: "ada" } });
+        await registerAuthorized(room, second, { io, user: { id: "bea" } });
+        await initializeSession(room, first, { selectionId: null });
+        await initializeSession(room, second, { selectionId: null });
+
+        await send(room, first, "$invokePresenceProcedure", {
+            name: "select",
+            data: { id: "item-1" },
+            requestId: "presence-1",
+        });
+
+        const presenceResult = lastMessage(first, "$presenceProcedureResult").data as {
+            seq: { presence: number };
+        };
+        const presenceUpdated = lastMessage(second, "$presenceUpdated").data as {
+            session: {
+                presence: { selectionId: string | null };
+                seq: { presence: number };
+            };
+        };
+
+        expect(presenceResult).toMatchObject({
+            requestId: "presence-1",
+            success: true,
+            presence: { selectionId: "item-1" },
+        });
+        expect(typeof presenceResult.seq.presence).toBe("number");
+        expect(presenceUpdated.session.presence).toEqual({
+            selectionId: "item-1",
+        });
+        expect(presenceResult.seq.presence).toBe(presenceUpdated.session.seq.presence);
+    });
+
+    it("rejects an unknown presence procedure without broadcasting a patch", async () => {
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({ getInitialStorage: () => null });
+        const room = manageSessions(server.createRoom("wire-presence-missing"));
+        const first = new TestSocket("session-1");
+
+        await registerAuthorized(room, first, { io });
+        await initializeSession(room, first, { selectionId: null });
+        first.sent.length = 0;
+
+        await send(room, first, "$invokePresenceProcedure", {
+            name: "missing",
+            data: {},
+            requestId: "presence-missing",
+        });
+
+        expect(lastMessage(first, "$presenceProcedureResult").data).toMatchObject({
+            requestId: "presence-missing",
+            success: false,
+        });
+        expect(first.messages.some((message) => message.type === "$presenceUpdated")).toBe(false);
+    });
+
+    it("rejects invalid storage input and commits a valid call with authorship", async () => {
+        const batches: {
+            operator: { id: string } | null;
+            procedure: string | null;
+            user: { id: string } | null;
+        }[][] = [];
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onGetOperator: () => ({ id: "owner:staff-1" }),
+            onStorageEdits: (event) => {
+                batches.push(
+                    event.changes.map((change) => ({
+                        operator: change.operator,
+                        procedure: change.procedure,
+                        user: change.user,
+                    })),
+                );
+            },
+        });
+        const room = manageSessions(server.createRoom("wire-storage"));
+        const user = new TestSocket("session-user");
+        const operator = new TestSocket("session-operator");
+
+        await registerAuthorized(room, user, { io, user: { id: "ada" } });
+        await registerAuthorized(room, operator, { io: server, kind: "operator" });
+        await initializeSession(room, user, { selectionId: null });
+        await initializeSession(room, operator, { selectionId: null });
+
+        await send(room, user, "$invokeStorageProcedure", {
+            name: "addMessage",
+            data: { text: 1 },
+            requestId: "storage-bad",
+        });
+
+        expect(lastMessage(user, "$storageProcedureResult").data).toMatchObject({
+            requestId: "storage-bad",
+            success: false,
+        });
+
+        await send(room, user, "$invokeStorageProcedure", {
+            name: "addMessage",
+            data: { text: "hello" },
+            requestId: "storage-user",
+        });
+        await send(room, operator, "$invokeStorageProcedure", {
+            name: "addMessage",
+            data: { text: "staff" },
+            requestId: "storage-operator",
+        });
+        await waitForStorageSnapshot();
+
+        expect(lastMessage(user, "$storageProcedureResult").data).toMatchObject({
+            requestId: "storage-user",
+            success: true,
+        });
+        expect(lastMessage(operator, "$storageProcedureResult").data).toMatchObject({
+            requestId: "storage-operator",
+            success: true,
+        });
+        expect(user.messages.some((message) => message.type === "$storageUpdated")).toBe(true);
+
+        const changes = batches.flat();
+
+        expect(changes).toEqual(
+            expect.arrayContaining([
+                { operator: null, procedure: "addMessage", user: { id: "ada" } },
+                {
+                    operator: { id: "staff-1", name: "Ada Lovelace", imageUrl: null },
+                    procedure: "addMessage",
+                    user: { id: "owner:staff-1" },
+                },
+            ]),
+        );
+    });
+
+    it("replies to a prepared storage invoke only after the commit", async () => {
+        const gate = deferred<void>();
+        const local = createTreaty({
+            user: testAuthorizeUser,
+            presence,
+            storage,
+        });
+        const addPrepared = local.procedure.storage
+            .input(z.object({ text: z.string() }))
+            .prepare(async () => {
+                await gate.promise;
+
+                return "loaded";
+            })
+            .resolve((_input, { storage: docStorage }, loaded) => {
+                docStorage.messages.push([loaded]);
+            });
+        const preparedTreaty = local.router({ addPrepared });
+        const io = createAuthorizedIO({ treaty: preparedTreaty });
+        const server = io.server({ getInitialStorage: () => null });
+        const room = manageSessions(server.createRoom("wire-storage-prepared"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initializeSession(room, socket, { selectionId: null });
+
+        const pending = send(room, socket, "$invokeStorageProcedure", {
+            name: "addPrepared",
+            data: { text: "hello" },
+            requestId: "prepared-1",
+        });
+
+        await tick();
+        expect(socket.messages.some((message) => message.type === "$storageProcedureResult")).toBe(
+            false,
+        );
+
+        gate.resolve();
+        await pending;
+
+        expect(lastMessage(socket, "$storageProcedureResult").data).toEqual({
+            requestId: "prepared-1",
+            success: true,
+        });
+        expect(socket.messages.some((message) => message.type === "$storageUpdated")).toBe(true);
     });
 });

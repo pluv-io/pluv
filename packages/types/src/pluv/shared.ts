@@ -1,5 +1,5 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import type { Id, IsAny, JsonObject, MaybePromise, UnionToIntersection } from "../general";
+import type { Id, IsAny, Json, JsonObject, MaybePromise, UnionToIntersection } from "../general";
 import type { CrdtDocFactory } from "./crdt";
 import type { OperatorUser, ParticipantKind } from "./operator";
 
@@ -53,6 +53,16 @@ export interface BaseClientEventRecord {
         stateVector?: string | null;
         update: string | null;
     };
+    $invokePresenceProcedure: {
+        name: string;
+        data: Json;
+        requestId: string;
+    };
+    $invokeStorageProcedure: {
+        name: string;
+        data: Json;
+        requestId: string;
+    };
     $listUsers: {
         cursor?: ListUsersCursor | null;
         kinds?: readonly ParticipantKind[];
@@ -85,6 +95,29 @@ export interface BaseClientEventRecord {
 
 export type BaseClientMessage = InferEventMessage<BaseClientEventRecord>;
 
+export interface BaseSessionRpcRecord {
+    $invokePresenceProcedure: { reply: "$presenceProcedureResult" };
+    $invokeStorageProcedure: { reply: "$storageProcedureResult" };
+    $listUsers: { reply: "$usersPage" };
+}
+
+export type SessionRpcClientEvent = keyof BaseSessionRpcRecord;
+
+export type SessionRpcReplyEvent<TEvent extends SessionRpcClientEvent> =
+    BaseSessionRpcRecord[TEvent]["reply"];
+
+export type SessionRpcInput<TEvent extends SessionRpcClientEvent> = BaseClientEventRecord[TEvent];
+
+export type SessionRpcResult<
+    TAuthorize extends IOAuthorize<any>,
+    TEvent extends SessionRpcClientEvent,
+> = BaseIOEventRecord<TAuthorize>[SessionRpcReplyEvent<TEvent>];
+
+export type RpcProcedureConfig<TInput extends Record<string, any> = Record<string, any>> = {
+    reply: string;
+    execute: (data: TInput, ...args: any[]) => MaybePromise<Record<string, JsonObject>>;
+};
+
 export type BaseIOEventRecord<TAuthorize extends IOAuthorize<any>> = {
     $error: RoomError;
     $exit: {
@@ -101,6 +134,18 @@ export type BaseIOEventRecord<TAuthorize extends IOAuthorize<any>> = {
         }[];
     };
     $pong: {};
+    $presenceProcedureResult:
+        | {
+              requestId: string;
+              success: true;
+              presence: JsonObject | null;
+              seq: PresenceSeq;
+          }
+        | {
+              requestId: string;
+              success: false;
+              error: RoomError;
+          };
     $roomStats: RoomStatsByKind;
     $presenceUpdated: {
         user: Id<InferIOAuthorizeUser<TAuthorize>>;
@@ -112,6 +157,16 @@ export type BaseIOEventRecord<TAuthorize extends IOAuthorize<any>> = {
         stats: RoomStatsByKind;
         session: SessionPresence<JsonObject | null>;
     };
+    $storageProcedureResult:
+        | {
+              requestId: string;
+              success: true;
+          }
+        | {
+              requestId: string;
+              success: false;
+              error: RoomError;
+          };
     $storageReceived: {
         changeKind: "empty" | "initialized" | "unchanged";
         state: string;
@@ -300,6 +355,7 @@ export type ProcedureLike<
             | null;
         input?: StandardSchemaV1<unknown, TInput> | null;
         self?: ((data: TInput, ...args: any[]) => MaybePromise<Partial<TOutput> | void>) | null;
+        rpc?: RpcProcedureConfig<TInput> | null;
     };
 };
 

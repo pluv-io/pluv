@@ -79,6 +79,12 @@ sequenceDiagram
 
 The document written to the server's storage is the whole document. The broadcast frames after that write carry changes the clients have not received yet. The message already delivered its own changes in the broadcast frames before the write, so those changes are not in this broadcast. After the snapshot's frames are written, the room takes the changes in that broadcast off the list in [Effect](#effect). If they stayed on the list, the next snapshot would send them again, and every client that already applied them would apply the same change a second time.
 
+## Server treaty invoke
+
+`$invokePresenceProcedure` and `$invokeStorageProcedure` are session messages. The session manager runs the server treaty for that connection, the same path a host invoke uses. Storage invoke stays on the session manager so the commit order matches a host storage call. It does not go through the storage router.
+
+The sender gets `$presenceProcedureResult` or `$storageProcedureResult` when that work finishes. A successful presence result includes `seq.presence` with the same ordering rules as `$presenceUpdated`. Other connections still receive `$presenceUpdated` or `$storageUpdated`.
+
 ## A connection leaves
 
 When a connection leaves, the session manager removes it first. `onUserDisconnected` then runs. That listener can call the session manager, and the other connections receive the broadcast frames only after it finishes. The room ends when it is empty.

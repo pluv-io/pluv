@@ -180,6 +180,10 @@ Names starting with `$` are protocol, not app events. They are defined in `creat
 - **`$updatePresence`** (client → server, session router): Client or a presence treaty procedure patches presence. Others get **`$presenceUpdated`** (broadcast).
 - **`$getOthers`** (client → server): Snapshot of other participants for this user. Reply **`$othersReceived`** (self only).
 - **`$listUsers`** (client → server): Paginated participant list. Reply **`$usersPage`** (self only).
+- **`$invokePresenceProcedure`** (client → server, session router): Runs a treaty presence procedure on the server for this connection. Reply **`$presenceProcedureResult`** (self). Others still get **`$presenceUpdated`**. Registered via **`rpc`** in `createSessionRouter`; treaty work runs on the **`SessionProtocolHost`** from `RoomSessionManager`. Dispatched with **`_runSessionRpc`** (structured RPC errors, not `$error` alone).
+- **`$invokeStorageProcedure`** (client → server, session router, not the storage router): Runs a treaty storage procedure on the server. The commit path is the same as host `__experimental_storage`. Reply **`$storageProcedureResult`** (self) after that commit settles. Others get **`$storageUpdated`**. `onStorageEdits` records `user`, `operator`, and the procedure name. Same **`rpc`** / host / **`_runSessionRpc`** path as presence invoke.
+- **Session RPC** (`$listUsers`, invoke events): Registered with `rpc` on `PluvProcedure.config.rpc` (`reply` + `execute`). Handlers return `{ $replyEvent: { requestId, success, … } }` like other session procedures. `RoomSessionManager._runSessionRpc` reads that config, requires `requestId`, delivers the returned record on self, and maps throws to `success: false` on the configured reply event.
+- **Hosted `SessionRoom.treaty`**: On the CLI supervisor, `SessionRoom.treaty` is a stub that must not be read. Treaty invoke passes client payload to `room["~"].applyPresencePatch` / `applyStorageProcedure` (the facet in hosted deploys). Input parsing and procedure lookup happen there, not on `SessionRoom.treaty` in `RoomSessionManager`.
 
 ### Keep-alive
 
@@ -203,19 +207,21 @@ Names starting with `$` are protocol, not app events. They are defined in `creat
 
 ### Quick lookup
 
-| Client sends         | Typical server replies                            | Code                                          |
-| -------------------- | ------------------------------------------------- | --------------------------------------------- |
-| `$initializeSession` | `$userJoined` (+ storage via `initializeStorage`) | `createSessionRouter`, `RoomSessionManager`   |
-| `$getOthers`         | `$othersReceived` (self)                          | `createSessionRouter`                         |
-| `$listUsers`         | `$usersPage` (self)                               | `createSessionRouter`                         |
-| `$ping`              | `$pong` (self); CF DO auto-response               | `createSessionRouter`, `CloudflarePlatform`   |
-| `$updatePresence`    | `$presenceUpdated`                                | `createSessionRouter`                         |
-| `$syncStorage`       | `$storageDiff` (self)                             | `createStorageRouter`                         |
-| `$updateStorage`     | `$storageUpdated`, maybe `$storageResync`         | `createStorageRouter`                         |
-| (register)           | `$registered`, `$storageReceived` (self)          | `RoomSessionManager.register`, `IORoom`       |
-| (disconnect)         | `$exit`                                           | `IORoom._close`                               |
-| (snapshot / commit)  | `$storageUpdated`                                 | `flushSnapshot`, `_commitLoadedStorage`, etc. |
-| (server origin)      | `$error`, `$roomStats`, `$syncStateReceived`      | `SERVER_ORIGIN_EVENTS`, session manager       |
+| Client sends               | Typical server replies                                | Code                                                               |
+| -------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |
+| `$initializeSession`       | `$userJoined` (+ storage via `initializeStorage`)     | `createSessionRouter`, `RoomSessionManager`                        |
+| `$getOthers`               | `$othersReceived` (self)                              | `createSessionRouter`                                              |
+| `$listUsers`               | `$usersPage` (self)                                   | `createSessionRouter` (`rpc`), `RoomSessionManager._runSessionRpc` |
+| `$invokePresenceProcedure` | `$presenceProcedureResult` (self), `$presenceUpdated` | `createSessionRouter` (`rpc` + protocol host), `_runSessionRpc`    |
+| `$invokeStorageProcedure`  | `$storageProcedureResult` (self), `$storageUpdated`   | `createSessionRouter` (`rpc` + protocol host), `_runSessionRpc`    |
+| `$ping`                    | `$pong` (self); CF DO auto-response                   | `createSessionRouter`, `CloudflarePlatform`                        |
+| `$updatePresence`          | `$presenceUpdated`                                    | `createSessionRouter`                                              |
+| `$syncStorage`             | `$storageDiff` (self)                                 | `createStorageRouter`                                              |
+| `$updateStorage`           | `$storageUpdated`, maybe `$storageResync`             | `createStorageRouter`                                              |
+| (register)                 | `$registered`, `$storageReceived` (self)              | `RoomSessionManager.register`, `IORoom`                            |
+| (disconnect)               | `$exit`                                               | `IORoom._close`                                                    |
+| (snapshot / commit)        | `$storageUpdated`                                     | `flushSnapshot`, `_commitLoadedStorage`, etc.                      |
+| (server origin)            | `$error`, `$roomStats`, `$syncStateReceived`          | `SERVER_ORIGIN_EVENTS`, session manager                            |
 
 ## Public API vs internal hooks
 

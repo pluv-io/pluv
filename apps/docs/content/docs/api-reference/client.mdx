@@ -364,6 +364,36 @@ Call a treaty storage procedure through this proxy. Calls return `void` and thro
 room.storage.addMessage({ text: "hello" });
 ```
 
+### PluvRoom.server
+
+Runs a treaty procedure on the server for this connection. `room.presence` and `room.storage` run the procedure in the browser and need the resolver in the client bundle. `room.server.presence` and `room.server.storage` send the name and input to the server, which runs the server treaty and broadcasts the result.
+
+Each property is a function and a proxy. Do not destructure it.
+
+```ts
+await room.server.presence.select({ id: "item-1" });
+await room.server.presence("select", { id: "item-1" });
+
+await room.server.storage.addMessage({ text: "hello" });
+await room.server.storage("addMessage", { text: "hello" });
+```
+
+`server.presence` resolves to the stored presence when the server reports success. The promise stays pending until then; it is not resolved with `null` to mean "still waiting." `server.storage` resolves when the server commit finishes. Both reject when the room is not connected, the local user is missing, the server reports a failure, the call times out, or the socket closes. Storage also rejects until [`getStorageLoaded`](/docs/api-reference/client#pluvroomgetstorageloaded) is true.
+
+Presence waits up to 10 seconds. Storage waits up to 60 seconds. Other clients still receive `$presenceUpdated` and `$storageUpdated`. The server records the caller and the procedure name on `onStorageEdits`. On timeout the client rejects; the server may still finish, and a retry runs the procedure again with a new `requestId` (avoid blind retries for non-idempotent storage).
+
+A client can share user, presence, and storage schemas without bundling `.resolve()`. Procedure names and inputs still have to match the server treaty. `createClient<typeof ioServer>()` supplies those types. [`MockedRoom`](/docs/api-reference/react#mockedroomprovider) has the same `server` API but runs local treaty resolvers, not server RPC.
+
+```ts
+import { useMutation } from "@tanstack/react-query";
+
+const addMessage = useMutation({
+  mutationFn: (text: string) => room.server.storage.addMessage({ text }),
+});
+```
+
+The room already pushes storage and presence to React. The mutation tracks the in-flight call. Read the document with [`useStorage`](/docs/api-reference/react#usestorage) or [`useStorageField`](/docs/api-reference/react#usestoragefield).
+
 ### PluvRoom.redo
 
 Returns `void`

@@ -1,7 +1,10 @@
 import type { AbstractCrdtDocFactory, InferJson } from "@pluv/crdt";
 import type {
+    BaseClientEventRecord,
+    BaseIOEventRecord,
     EventMessage,
     Id,
+    InferIOAuthorize,
     InferIOInput,
     IOEventMessage,
     JsonObject,
@@ -48,6 +51,7 @@ const isLoadedStorage = <T extends IODefs>(
 ): value is LoadedStorage<T> => !("broadcast" in value);
 import { RoomSessions } from "../RoomSessions";
 import { createSessionRouter } from "../createSessionRouter";
+import type { SessionRouter } from "../sessionRpc";
 import {
     GARBAGE_COLLECT_INTERVAL_MS,
     PING_TIMEOUT_MS,
@@ -99,7 +103,7 @@ export class RoomSessionManager<T extends IODefs = IODefs> {
 
     private readonly _platform: T["platform"];
     private readonly _sessions: RoomSessions<T>;
-    private readonly _sessionRouter: ReturnType<typeof createSessionRouter<T>>;
+    private readonly _sessionRouter: SessionRouter<T>;
     private readonly _roomStats: ReturnType<typeof throttle>;
     private readonly _queue = new SerialQueue();
     private readonly _limits = new ExclusiveUntil(() => this._room.limits !== null);
@@ -131,6 +135,12 @@ export class RoomSessionManager<T extends IODefs = IODefs> {
         this._sessions = new RoomSessions<T>({ platform: this._platform });
         this._sessionRouter = createSessionRouter<T>({
             limits: () => this._room.limits,
+            host: {
+                invokePresenceProcedure: (data, context) =>
+                    this._sessionRpcInvokePresenceProcedure(data, context),
+                invokeStorageProcedure: (data, context) =>
+                    this._sessionRpcInvokeStorageProcedure(data, context),
+            },
         });
         this._roomStats = throttle(
             () => {
@@ -622,64 +632,7 @@ export class RoomSessionManager<T extends IODefs = IODefs> {
 
                 if (!socket) throw new Error(`Unknown senderId: ${senderId}`);
 
-                let stored = null as EventResolverPresence<T>;
-                let suspended = false;
-
-                await this._queue.finish(
-                    async () => {
-                        const patch = await this._room["~"].applyPresencePatch({
-                            name,
-                            data,
-                            session: this._toSnapshot(socket),
-                        });
-
-                        if (isDeferredResult(patch)) {
-                            return { pending: deferredResultPromise(patch) };
-                        }
-
-                        if (isSuspended(patch)) {
-                            if ("error" in patch && isErrorMessage(patch.error)) {
-                                socket.handleError({
-                                    error: patch.error,
-                                    room: this._room.id,
-                                    session: this._sessions.toSession(socket),
-                                });
-                                throw new Error(patch.error.message);
-                            }
-
-                            suspended = true;
-
-                            return { $suspended: true as const };
-                        }
-
-                        return { value: patch };
-                    },
-                    async (patch) => {
-                        const context = this._sessionContext(socket);
-
-                        if (!this._sessions.get(senderId)) {
-                            stored = context.presence;
-                            return;
-                        }
-
-                        const broadcastResult =
-                            await this._sessionRouter._defs.events.$updatePresence.config.broadcast?.(
-                                { presence: patch, procedure: name },
-                                context,
-                            );
-
-                        await this._deliverRecord(
-                            broadcastResult as Record<string, unknown> | null,
-                            socket,
-                            "broadcast",
-                        );
-                        stored = context.presence;
-                    },
-                );
-
-                if (suspended) return null as EventResolverPresence<T>;
-
-                return structuredClone(stored);
+                return await this._invokePresenceProcedureForSocket(socket, { name, data });
             };
 
             return createHostTreatyProcedureProxy(invoke) as HostPresenceProcedureProxy<
@@ -698,90 +651,163 @@ export class RoomSessionManager<T extends IODefs = IODefs> {
 
                 if (!socket) throw new Error(`Unknown senderId: ${senderId}`);
 
-                let finishCommit: () => void = () => undefined;
-                // Writes that already started, before this one. The read inside prepare waits for these.
-                const earlierWrites = this._storageWrites;
-
-                const done = this._queue.finish(
-                    async () => {
-                        try {
-                            const effects = await this._room["~"].applyStorageProcedure({
-                                name,
-                                data,
-                                actor: this._toSnapshot(socket),
-                                getStorageJson: () => this._readStorageAfter(earlierWrites),
-                                waitForStorage: () => earlierWrites,
-                            });
-
-                            if (!isDeferredResult(effects)) return { value: effects };
-
-                            const loaded = deferredResultPromise(effects);
-                            const commit = this._commitGate.reserve();
-
-                            finishCommit = commit.finish;
-
-                            // This runs only for a prepared load. The commit waits here, off the
-                            // queue, until the previous prepared commit finishes. An unprepared
-                            // write can still commit during that wait.
-                            const pending: Promise<LoadedStorage<T> | RoomEffects<T>> =
-                                commit.previous
-                                    .then(
-                                        () => loaded,
-                                        () => loaded,
-                                    )
-                                    .then(
-                                        (value) => value,
-                                        (error: unknown) => {
-                                            commit.finish();
-
-                                            throw error;
-                                        },
-                                    );
-
-                            return { pending };
-                        } catch (error) {
-                            finishCommit();
-                            await this._retainStorage();
-
-                            throw error;
-                        }
-                    },
-                    async (loaded: LoadedStorage<T> | RoomEffects<T>) => {
-                        try {
-                            const effects = isLoadedStorage(loaded)
-                                ? await this._room["~"].commitLoadedStorage(loaded)
-                                : loaded;
-
-                            this._noteStorage(effects);
-                            await this._writeFrames(effects.broadcast, "broadcast");
-                            await this._room["~"].dropStorageUpdates(effects.broadcast);
-                        } catch (error) {
-                            await this._retainStorage();
-
-                            throw error;
-                        } finally {
-                            finishCommit();
-                        }
-                    },
-                );
-                // A later read waits for this write. If the write fails, the read still continues.
-                const settled = done.then(
-                    () => undefined,
-                    () => undefined,
-                );
-
-                this._storageWrites = earlierWrites.then(
-                    () => settled,
-                    () => settled,
-                );
-
-                await done;
+                await this._invokeStorageProcedureForSocket(socket, { name, data });
             };
 
             return createHostTreatyProcedureProxy(invoke) as ReturnType<
                 HostStorageInvoke<IORoom<T>>
             >;
         };
+    }
+
+    private async _invokePresenceProcedureForSocket(
+        socket: AbstractWebSocket,
+        params: { name: string; data: unknown },
+    ): Promise<EventResolverPresence<T>> {
+        const { name, data } = params;
+        const senderId = socket.sessionId;
+        let stored = null as EventResolverPresence<T>;
+        let suspended = false;
+
+        await this._queue.finish(
+            async () => {
+                const patch = await this._room["~"].applyPresencePatch({
+                    name,
+                    data,
+                    session: this._toSnapshot(socket),
+                });
+
+                if (isDeferredResult(patch)) {
+                    return { pending: deferredResultPromise(patch) };
+                }
+
+                if (isSuspended(patch)) {
+                    if ("error" in patch && isErrorMessage(patch.error)) {
+                        socket.handleError({
+                            error: patch.error,
+                            room: this._room.id,
+                            session: this._sessions.toSession(socket),
+                        });
+                        throw new Error(patch.error.message);
+                    }
+
+                    suspended = true;
+
+                    return { $suspended: true as const };
+                }
+
+                return { value: patch };
+            },
+            async (patch) => {
+                const context = this._sessionContext(socket);
+
+                if (!this._sessions.get(senderId)) {
+                    stored = context.presence;
+                    return;
+                }
+
+                const broadcastResult =
+                    await this._sessionRouter._defs.events.$updatePresence.config.broadcast?.(
+                        { presence: patch, procedure: name },
+                        context,
+                    );
+
+                await this._deliverRecord(
+                    broadcastResult as Record<string, unknown> | null,
+                    socket,
+                    "broadcast",
+                );
+                stored = context.presence;
+            },
+        );
+
+        if (suspended) return null as EventResolverPresence<T>;
+
+        return structuredClone(stored);
+    }
+
+    private async _invokeStorageProcedureForSocket(
+        socket: AbstractWebSocket,
+        params: { name: string; data: unknown },
+    ): Promise<void> {
+        const { name, data } = params;
+        let finishCommit: () => void = () => undefined;
+        // Writes that already started, before this one. The read inside prepare waits for these.
+        const earlierWrites = this._storageWrites;
+
+        const done = this._queue.finish(
+            async () => {
+                try {
+                    const effects = await this._room["~"].applyStorageProcedure({
+                        name,
+                        data,
+                        actor: this._toSnapshot(socket),
+                        getStorageJson: () => this._readStorageAfter(earlierWrites),
+                        waitForStorage: () => earlierWrites,
+                    });
+
+                    if (!isDeferredResult(effects)) return { value: effects };
+
+                    const loaded = deferredResultPromise(effects);
+                    const commit = this._commitGate.reserve();
+
+                    finishCommit = commit.finish;
+
+                    // This runs only for a prepared load. The commit waits here, off the
+                    // queue, until the previous prepared commit finishes. An unprepared
+                    // write can still commit during that wait.
+                    const pending: Promise<LoadedStorage<T> | RoomEffects<T>> = commit.previous
+                        .then(
+                            () => loaded,
+                            () => loaded,
+                        )
+                        .then(
+                            (value) => value,
+                            (error: unknown) => {
+                                commit.finish();
+
+                                throw error;
+                            },
+                        );
+
+                    return { pending };
+                } catch (error) {
+                    finishCommit();
+                    await this._retainStorage();
+
+                    throw error;
+                }
+            },
+            async (loaded: LoadedStorage<T> | RoomEffects<T>) => {
+                try {
+                    const effects = isLoadedStorage(loaded)
+                        ? await this._room["~"].commitLoadedStorage(loaded)
+                        : loaded;
+
+                    this._noteStorage(effects);
+                    await this._writeFrames(effects.broadcast, "broadcast");
+                    await this._room["~"].dropStorageUpdates(effects.broadcast);
+                } catch (error) {
+                    await this._retainStorage();
+
+                    throw error;
+                } finally {
+                    finishCommit();
+                }
+            },
+        );
+        // A later read waits for this write. If the write fails, the read still continues.
+        const settled = done.then(
+            () => undefined,
+            () => undefined,
+        );
+
+        this._storageWrites = earlierWrites.then(
+            () => settled,
+            () => settled,
+        );
+
+        await done;
     }
 
     private async _deliverRecord(
@@ -1015,15 +1041,29 @@ export class RoomSessionManager<T extends IODefs = IODefs> {
             if (!sessionEvent && !(await this._room["~"].whenReady())) return;
 
             if (sessionEvent) {
-                if (message.type === "$initializeSession") {
-                    await this._openSession(socket, message);
+                switch (message.type) {
+                    case "$initializeSession": {
+                        await this._openSession(socket, message);
 
-                    return;
+                        return;
+                    }
+                    default: {
+                        const procedure =
+                            this._sessionRouter._defs.events[
+                                message.type as keyof (typeof this._sessionRouter)["_defs"]["events"]
+                            ];
+
+                        if (procedure?.config.rpc) {
+                            await this._runSessionRpc(socket, message);
+
+                            return;
+                        }
+
+                        await this._runSessionProcedure(socket, message);
+
+                        return;
+                    }
                 }
-
-                await this._runSessionProcedure(socket, message);
-
-                return;
             }
 
             await this._queue.finish<RoomEffects<T>>(
@@ -1147,6 +1187,99 @@ export class RoomSessionManager<T extends IODefs = IODefs> {
         await this._platform.persistence
             .deleteUser(this._room.id, socket.sessionId)
             .catch(() => null);
+    }
+
+    private async _runSessionRpc(
+        socket: AbstractWebSocket,
+        message: EventMessage<string, any>,
+    ): Promise<void> {
+        const procedure =
+            this._sessionRouter._defs.events[
+                message.type as keyof (typeof this._sessionRouter)["_defs"]["events"]
+            ];
+        const rpc = procedure?.config.rpc;
+
+        if (!rpc) return;
+
+        const requestId = typeof message.data?.requestId === "string" ? message.data.requestId : "";
+
+        if (!requestId) return;
+
+        const context = this._sessionContext(socket);
+        const inputs = this._readInputs(procedure, message);
+
+        try {
+            const record = await rpc.execute(inputs as never, context);
+
+            await this._deliverRecord(record, socket, "self");
+        } catch (error) {
+            await this._deliverRecord(
+                {
+                    [rpc.reply]: {
+                        requestId,
+                        success: false,
+                        error: {
+                            message: error instanceof Error ? error.message : "Unknown error",
+                        },
+                    },
+                },
+                socket,
+                "self",
+            );
+        }
+    }
+
+    private async _sessionRpcInvokePresenceProcedure(
+        data: BaseClientEventRecord["$invokePresenceProcedure"],
+        context: SessionEventContext<T>,
+    ): Promise<Pick<BaseIOEventRecord<InferIOAuthorize<IORoom<T>>>, "$presenceProcedureResult">> {
+        const socket = this._sessions.get(context.connectionId) ?? null;
+
+        if (!socket) throw new Error("Unknown session");
+
+        const { name } = data;
+
+        if (typeof name !== "string" || !name) throw new Error("Missing procedure name");
+
+        const presence = await this._invokePresenceProcedureForSocket(socket, {
+            name,
+            data: data.data ?? {},
+        });
+        const session = this._sessions.toSession(socket);
+
+        return {
+            $presenceProcedureResult: {
+                requestId: data.requestId,
+                success: true,
+                presence: presence as JsonObject | null,
+                seq: { presence: session.seq.presence },
+            },
+        };
+    }
+
+    private async _sessionRpcInvokeStorageProcedure(
+        data: BaseClientEventRecord["$invokeStorageProcedure"],
+        context: SessionEventContext<T>,
+    ): Promise<Pick<BaseIOEventRecord<InferIOAuthorize<IORoom<T>>>, "$storageProcedureResult">> {
+        const socket = this._sessions.get(context.connectionId) ?? null;
+
+        if (!socket) throw new Error("Unknown session");
+
+        const { name } = data;
+
+        if (typeof name !== "string" || !name) throw new Error("Missing procedure name");
+
+        await this._invokeStorageProcedureForSocket(socket, {
+            name,
+            data: data.data ?? {},
+        });
+
+        return {
+            $storageProcedureResult: {
+                requestId: data.requestId,
+                success: true,
+            },
+        };
     }
 
     private async _runSessionProcedure(

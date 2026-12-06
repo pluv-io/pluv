@@ -878,4 +878,342 @@ describe("MockedRoom treaty invoke", () => {
         await expect(room.presence.select({ id: "item-1" })).rejects.toThrow("presence failed");
         expect(room.getMyPresence()).toEqual({ selectionId: null });
     });
+
+    it("runs server procedures through the local treaty on MockedRoom", async () => {
+        const room = createRoom();
+
+        seedMyself(room);
+
+        await expect(room.server.presence.select({ id: "item-1" })).resolves.toEqual({
+            selectionId: "item-1",
+        });
+        await room.server.storage.addMessage({ text: "hello" });
+
+        expect(room.getDoc().toJson().messages).toEqual(["hello"]);
+    });
+});
+
+describe("PluvRoom.server wire", () => {
+    const open = (room: PluvRoom<TestDefs>) => {
+        const sent: string[] = [];
+        const internals = room as unknown as {
+            _onMessage: (event: { data: string }) => void;
+            _state: {
+                connection: { id: string | null; state: ConnectionState };
+                storage: { state: StorageState };
+                webSocket: { readyState: number; send: (data: string) => void } | null;
+            };
+            _usersManager: {
+                beginLocalPresenceWrite: () => void;
+                setMyself: (params: unknown) => void;
+            };
+        };
+
+        internals._state.connection.id = "conn-1";
+        internals._state.connection.state = ConnectionState.Open;
+        internals._state.storage.state = StorageState.Synced;
+        internals._state.webSocket = {
+            readyState: WebSocket.OPEN,
+            send(data: string) {
+                sent.push(data);
+            },
+        };
+        internals._usersManager.setMyself({
+            connectionId: "conn-1",
+            data: { id: "ada" },
+            kind: "user",
+            presence: { selectionId: null },
+        });
+
+        return { internals, sent };
+    };
+
+    it("correlates a presence reply and rejects a failed storage reply", async () => {
+        const room = new PluvRoom<TestDefs>("server-wire", {
+            authEndpoint: () => "",
+            limits: {},
+            presence: treaty.presence,
+            storage: treaty.storage,
+            treaty,
+            initialPresence: { selectionId: null },
+            initialStorage: { messages: [] },
+        });
+        const { internals, sent } = open(room);
+        const pending = room.server.presence.select({ id: "item-1" });
+
+        await tick();
+
+        const request = JSON.parse(sent[0] ?? "{}") as {
+            data: { requestId: string };
+            type: string;
+        };
+
+        expect(request.type).toBe("$invokePresenceProcedure");
+        internals._onMessage({
+            data: JSON.stringify({
+                type: "$presenceProcedureResult",
+                data: {
+                    requestId: request.data.requestId,
+                    success: true,
+                    presence: { selectionId: "item-1" },
+                    seq: { presence: 1 },
+                },
+            }),
+        });
+
+        await expect(pending).resolves.toEqual({ selectionId: "item-1" });
+
+        const storageCall = room.server.storage.addMessage({ text: "hello" });
+
+        await tick();
+
+        const storageRequest = JSON.parse(sent[1] ?? "{}") as {
+            data: { requestId: string };
+        };
+
+        internals._onMessage({
+            data: JSON.stringify({
+                type: "$storageProcedureResult",
+                data: {
+                    requestId: storageRequest.data.requestId,
+                    success: false,
+                    error: { message: 'Unknown storage procedure "addMessage"' },
+                },
+            }),
+        });
+
+        await expect(storageCall).rejects.toThrow(/Unknown storage procedure/);
+    });
+
+    it("syncs getMyPresence from the result when an own $presenceUpdated echo is dropped", async () => {
+        const room = new PluvRoom<TestDefs>("server-presence-echo", {
+            authEndpoint: () => "",
+            limits: {},
+            presence: treaty.presence,
+            storage: treaty.storage,
+            treaty,
+            initialPresence: { selectionId: null },
+            initialStorage: { messages: [] },
+        });
+        const { internals, sent } = open(room);
+
+        internals._usersManager.beginLocalPresenceWrite();
+        internals._usersManager.beginLocalPresenceWrite();
+
+        const pending = room.server.presence.select({ id: "item-1" });
+
+        await tick();
+
+        const request = JSON.parse(sent[0] ?? "{}") as {
+            data: { requestId: string };
+        };
+
+        internals._onMessage({
+            data: JSON.stringify({
+                type: "$presenceUpdated",
+                connectionId: "conn-1",
+                data: {
+                    user: { id: "ada" },
+                    session: {
+                        presence: { selectionId: "stale-echo" },
+                        seq: { presence: 99 },
+                        kind: "user",
+                        operator: null,
+                    },
+                },
+            }),
+        });
+
+        expect(room.getMyPresence()).toEqual({ selectionId: null });
+
+        internals._onMessage({
+            data: JSON.stringify({
+                type: "$presenceProcedureResult",
+                data: {
+                    requestId: request.data.requestId,
+                    success: true,
+                    presence: { selectionId: "item-1" },
+                    seq: { presence: 100 },
+                },
+            }),
+        });
+
+        await expect(pending).resolves.toEqual({ selectionId: "item-1" });
+        expect(room.getMyPresence()).toEqual({ selectionId: "item-1" });
+    });
+
+    it("does not sync getMyPresence from a late presence result after timeout", async () => {
+        vi.useFakeTimers();
+
+        try {
+            const room = new PluvRoom<TestDefs>("server-presence-late", {
+                authEndpoint: () => "",
+                limits: {},
+                presence: treaty.presence,
+                storage: treaty.storage,
+                treaty,
+                initialPresence: { selectionId: null },
+                initialStorage: { messages: [] },
+            });
+            const { internals, sent } = open(room);
+            const pending = room.server.presence.select({ id: "late-item" });
+
+            await vi.advanceTimersByTimeAsync(0);
+
+            const request = JSON.parse(sent[0] ?? "{}") as {
+                data: { requestId: string };
+            };
+
+            const rejection = expect(pending).rejects.toThrow(/timed out/);
+
+            await vi.advanceTimersByTimeAsync(10_001);
+            await rejection;
+            expect(room.getMyPresence()).toEqual({ selectionId: null });
+
+            internals._onMessage({
+                data: JSON.stringify({
+                    type: "$presenceProcedureResult",
+                    data: {
+                        requestId: request.data.requestId,
+                        success: true,
+                        presence: { selectionId: "late-item" },
+                        seq: { presence: 1 },
+                    },
+                }),
+            });
+
+            expect(room.getMyPresence()).toEqual({ selectionId: null });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("does not rewind getMyPresence when the result seq is older than local", async () => {
+        const room = new PluvRoom<TestDefs>("server-presence-stale-seq", {
+            authEndpoint: () => "",
+            limits: {},
+            presence: treaty.presence,
+            storage: treaty.storage,
+            treaty,
+            initialPresence: { selectionId: null },
+            initialStorage: { messages: [] },
+        });
+        const { internals, sent } = open(room);
+
+        internals._onMessage({
+            data: JSON.stringify({
+                type: "$presenceUpdated",
+                connectionId: "conn-1",
+                data: {
+                    user: { id: "ada" },
+                    session: {
+                        presence: { selectionId: "newer" },
+                        seq: { presence: 10 },
+                        kind: "user",
+                        operator: null,
+                    },
+                },
+            }),
+        });
+
+        expect(room.getMyPresence()).toEqual({ selectionId: "newer" });
+
+        const pending = room.server.presence.select({ id: "stale" });
+
+        await tick();
+
+        const request = JSON.parse(sent[0] ?? "{}") as {
+            data: { requestId: string };
+        };
+
+        internals._onMessage({
+            data: JSON.stringify({
+                type: "$presenceProcedureResult",
+                data: {
+                    requestId: request.data.requestId,
+                    success: true,
+                    presence: { selectionId: "stale" },
+                    seq: { presence: 5 },
+                },
+            }),
+        });
+
+        await expect(pending).resolves.toEqual({ selectionId: "stale" });
+        expect(room.getMyPresence()).toEqual({ selectionId: "newer" });
+    });
+
+    it("does not replace a local edit when the result seq matches the applied echo", async () => {
+        const room = new PluvRoom<TestDefs>("server-presence-equal-seq", {
+            authEndpoint: () => "",
+            limits: {},
+            presence: treaty.presence,
+            storage: treaty.storage,
+            treaty,
+            initialPresence: { selectionId: null },
+            initialStorage: { messages: [] },
+        });
+        const { internals, sent } = open(room);
+        const pending = room.server.presence.select({ id: "from-procedure" });
+
+        await tick();
+
+        const request = JSON.parse(sent[0] ?? "{}") as {
+            data: { requestId: string };
+        };
+
+        internals._onMessage({
+            data: JSON.stringify({
+                type: "$presenceUpdated",
+                connectionId: "conn-1",
+                data: {
+                    user: { id: "ada" },
+                    session: {
+                        presence: { selectionId: "from-echo" },
+                        seq: { presence: 2 },
+                        kind: "user",
+                        operator: null,
+                    },
+                },
+            }),
+        });
+
+        expect(room.getMyPresence()).toEqual({ selectionId: "from-echo" });
+
+        (
+            internals._usersManager as unknown as {
+                updateMyPresence: (patch: { selectionId: string }) => void;
+            }
+        ).updateMyPresence({ selectionId: "local-after-echo" });
+
+        expect(room.getMyPresence()).toEqual({ selectionId: "local-after-echo" });
+
+        internals._onMessage({
+            data: JSON.stringify({
+                type: "$presenceProcedureResult",
+                data: {
+                    requestId: request.data.requestId,
+                    success: true,
+                    presence: { selectionId: "from-procedure" },
+                    seq: { presence: 2 },
+                },
+            }),
+        });
+
+        await expect(pending).resolves.toEqual({ selectionId: "from-procedure" });
+        expect(room.getMyPresence()).toEqual({ selectionId: "local-after-echo" });
+    });
+
+    it("throws before sending when the room is not connected", async () => {
+        const room = new PluvRoom<TestDefs>("server-offline", {
+            authEndpoint: () => "",
+            limits: {},
+            presence: treaty.presence,
+            storage: treaty.storage,
+            treaty,
+            initialPresence: { selectionId: null },
+            initialStorage: { messages: [] },
+        });
+
+        await expect(room.server.presence.select({ id: null })).rejects.toThrow(/not connected/);
+    });
 });
