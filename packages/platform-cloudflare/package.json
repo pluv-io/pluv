@@ -33,12 +33,12 @@
         "@pluv/io": "workspace:^",
         "@pluv/persistence-cloudflare-transactional-storage": "workspace:^",
         "@pluv/types": "workspace:^",
-        "path-to-regexp": "^9.0.0"
+        "path-to-regexp": "^9.0.1"
     },
     "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261128.1",
+        "@cloudflare/workers-types": "^5.20261203.1",
         "@pluv/tsconfig": "workspace:^",
-        "tsdown": "^0.23.7",
+        "tsdown": "^0.23.8",
         "typescript": "7.1.0-beta"
     },
     "exports": {

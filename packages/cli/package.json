@@ -37,9 +37,9 @@
         "clean": "rm -rf .turbo && rm -rf node_modules && rm -rf dist"
     },
     "dependencies": {
-        "@effect/platform-node": "^4.1.7",
-        "@opentui/core": "^0.9.9",
-        "@opentui/react": "^0.9.9",
+        "@effect/platform-node": "^4.2.0",
+        "@opentui/core": "^0.9.13",
+        "@opentui/react": "^0.9.13",
         "@pluv/io": "workspace:^",
         "@pluv/platform": "workspace:^",
         "@pluv/platform-cloudflare": "workspace:^",
@@ -48,21 +48,21 @@
         "@types/common-tags": "^1.8.4",
         "common-tags": "^1.8.2",
         "dotenv": "^18.0.10",
-        "effect": "^4.1.7",
+        "effect": "^4.2.0",
         "esbuild": "^0.28.2",
         "react": "^19.3.1",
-        "wrangler": "^4.169.0",
+        "wrangler": "^4.171.0",
         "zod": "^4.6.7"
     },
     "peerDependencies": {
         "typescript": ">=5.4"
     },
     "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261128.1",
+        "@cloudflare/workers-types": "^5.20261203.1",
         "@pluv/tsconfig": "workspace:^",
         "@types/node": "^26.6.11",
         "@types/react": "^19.3.3",
-        "tsdown": "^0.23.7",
+        "tsdown": "^0.23.8",
         "typescript": "7.1.0-beta",
         "vitest": "^5.1.2"
     },
