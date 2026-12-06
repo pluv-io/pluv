@@ -137,6 +137,19 @@ const addMessage = t.procedure.storage
 room.storage.addMessage({ text: "hello" });
 ```
 
+## Run a procedure on the server
+
+`room.presence` and `room.storage` run the resolver in the browser. `room.server.presence` and `room.server.storage` send the procedure name and input to the server. The server runs its treaty and broadcasts the presence patch or storage update. The call resolves when that work finishes, and rejects when the procedure fails or times out (10s presence, 60s storage). The promise stays pending while the server runs; it does not resolve with `null` to mean "still waiting."
+
+Use this when the browser should not bundle the resolvers. Keep `createClient<typeof ioServer>()` so the procedure names and inputs stay typed. The client treaty can omit `.router()` when those calls go through `room.server`.
+
+```ts
+await room.server.presence.select({ id: "item-1" });
+await room.server.storage.addMessage({ text: "hello" });
+```
+
+Other clients apply the broadcast. They do not run the procedure. `onStorageEdits` still includes the caller's user, the operator when the caller is an operator, and the procedure name.
+
 ## Proxies
 
 Do not destructure `room.presence`, `room.storage`, `usePresence()`, or `useStorage()`. Each property access creates a new function, the same way `room.broadcast` does. Keep the proxy and call through it.
