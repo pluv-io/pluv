@@ -1,4 +1,10 @@
-import type { EventRecord, JsonObject, ProcedureLike, StandardSchemaV1 } from "@pluv/types";
+import type {
+    EventRecord,
+    JsonObject,
+    ProcedureLike,
+    RpcProcedureConfig,
+    StandardSchemaV1,
+} from "@pluv/types";
 import type { IODefs } from "./IODefs";
 import type { EventResolver, MergeEventRecords } from "./types";
 
@@ -10,6 +16,7 @@ export interface PluvProcedureConfig<
     broadcast?: EventResolver<"broadcast", T, TInput, Partial<TOutput>> | null;
     input?: StandardSchemaV1<unknown, TInput>;
     self?: EventResolver<"self", T, TInput, Partial<TOutput>> | null;
+    rpc?: RpcProcedureConfig<TInput> | null;
 }
 
 export class PluvProcedure<
@@ -21,21 +28,24 @@ export class PluvProcedure<
     private _broadcast: EventResolver<"broadcast", T, TInput, Partial<TOutput>> | null = null;
     private _input: StandardSchemaV1<unknown, TInput> | null = null;
     private _self: EventResolver<"self", T, TInput, Partial<TOutput>> | null = null;
+    private _rpc: RpcProcedureConfig<TInput> | null = null;
 
     public get config(): ProcedureLike<TInput, TOutput>["config"] {
         return {
             broadcast: this._broadcast?.bind(this) ?? null,
             input: this._input ?? null,
             self: this._self?.bind(this) ?? null,
+            rpc: this._rpc,
         } as ProcedureLike<TInput, TOutput>["config"];
     }
 
     constructor(config: PluvProcedureConfig<T, TInput, TOutput> = {}) {
-        const { broadcast, input, self } = config;
+        const { broadcast, input, self, rpc } = config;
 
         this._broadcast = broadcast ?? null;
         this._input = input ?? null;
         this._self = self ?? null;
+        this._rpc = rpc ?? null;
     }
 
     public broadcast<TResult extends EventRecord<string, any> = {}>(

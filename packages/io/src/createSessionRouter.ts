@@ -1,8 +1,13 @@
 import type { BaseClientEventRecord } from "@pluv/types";
 import type { IODefs, SetKey } from "./IODefs";
 import { PluvProcedure } from "./PluvProcedure";
-import type { PluvRouter } from "./PluvRouter";
 import type { CreateBaseRouterParams } from "./createBaseRouter";
+import {
+    createSessionRpcFactory,
+    type SessionProtocolHost,
+    type SessionRpcRecord,
+    type SessionRouter,
+} from "./sessionRpc";
 import type { SessionEventContext } from "./types";
 import {
     createInternalPluvRouter,
@@ -20,8 +25,6 @@ const baseProcedureFactory =
         return new PluvProcedure<T, BaseClientEventRecord[TEvent], {}>();
     };
 
-type BaseRouter<T extends IODefs> = PluvRouter<SetKey<T, "events", {}>>;
-
 const asSession = <T extends IODefs>(event: object): SessionEventContext<T> => {
     return event as SessionEventContext<T>;
 };
@@ -35,14 +38,20 @@ type SessionLimits<T extends IODefs> =
     | null
     | (() => CreateBaseRouterParams<T>["limits"] | null);
 
-export const createSessionRouter = <T extends IODefs = IODefs>(params: {
+export type CreateSessionRouterParams<T extends IODefs = IODefs> = {
+    host: SessionProtocolHost<T>;
     limits: SessionLimits<T>;
-}): BaseRouter<T> => {
+};
+
+export const createSessionRouter = <T extends IODefs = IODefs>(
+    params: CreateSessionRouterParams<T>,
+): SessionRouter<T> => {
     const readLimits = (): CreateBaseRouterParams<T>["limits"] | null =>
         typeof params.limits === "function" ? params.limits() : params.limits;
     const baseProcedure = baseProcedureFactory<T>();
+    const rpc = createSessionRpcFactory<T>();
 
-    return createInternalPluvRouter({
+    const router = createInternalPluvRouter<SetKey<T, "events", {}>>({
         $getOthers: baseProcedure<"$getOthers">().self((_data, raw) => {
             const { session, sessions } = asSession<T>(raw);
             const presenceSeqById = new Map(
@@ -77,7 +86,15 @@ export const createSessionRouter = <T extends IODefs = IODefs>(params: {
                 },
             };
         }),
-        $listUsers: baseProcedure<"$listUsers">().self((data, raw) => {
+        $invokePresenceProcedure: rpc<"$invokePresenceProcedure">(
+            "$presenceProcedureResult",
+            (data, context) => params.host.invokePresenceProcedure(data, context),
+        ),
+        $invokeStorageProcedure: rpc<"$invokeStorageProcedure">(
+            "$storageProcedureResult",
+            (data, context) => params.host.invokeStorageProcedure(data, context),
+        ),
+        $listUsers: rpc<"$listUsers">("$usersPage", async (data, raw) => {
             const { sessions } = asSession<T>(raw);
             const result = pageLiveUsers(sessions, data);
 
@@ -92,7 +109,7 @@ export const createSessionRouter = <T extends IODefs = IODefs>(params: {
                             message: result.error.message,
                         },
                     },
-                };
+                } as SessionRpcRecord<T, "$listUsers">;
             }
 
             return {
@@ -102,7 +119,7 @@ export const createSessionRouter = <T extends IODefs = IODefs>(params: {
                     pageInfo: result.pageInfo,
                     users: result.users,
                 },
-            };
+            } as SessionRpcRecord<T, "$listUsers">;
         }),
         $initializeSession: baseProcedure<"$initializeSession">().broadcast((data, raw) => {
             const event = asSession<T>(raw);
@@ -199,4 +216,6 @@ export const createSessionRouter = <T extends IODefs = IODefs>(params: {
             };
         }),
     });
+
+    return router;
 };
