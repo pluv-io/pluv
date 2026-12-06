@@ -190,4 +190,39 @@ describe("IORoom close", () => {
 
         expect(roomDestroyed).toEqual(["held-connect"]);
     });
+
+    it("closes a quiet socket so the client can reconnect", async () => {
+        const lastPings = new Map<TestSocket, number>();
+        const io = createAuthorizedIO({ platform: { lastPings } });
+        const room = manageSessions(io.server().createRoom("ping-timeout"));
+        const quiet = new TestSocket("session-quiet");
+        const closes: { code: number; reason: string }[] = [];
+
+        quiet.addListener("close", (event) => {
+            closes.push(event);
+        });
+
+        await registerAuthorized(room, quiet, { io });
+        lastPings.set(quiet, Date.now() - 60_000);
+
+        await room.garbageCollect();
+
+        expect(closes).toEqual([{ code: 1013, reason: "Ping timed out." }]);
+    });
+
+    it("evicts with a normal close", async () => {
+        const io = createAuthorizedIO({});
+        const room = manageSessions(io.server().createRoom("evict-close"));
+        const socket = new TestSocket("session-1");
+        const closes: { code: number; reason: string }[] = [];
+
+        socket.addListener("close", (event) => {
+            closes.push(event);
+        });
+
+        await registerAuthorized(room, socket, { io });
+        await room.evict("session-1");
+
+        expect(closes).toEqual([{ code: 1000, reason: "" }]);
+    });
 });

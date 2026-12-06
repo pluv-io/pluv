@@ -461,8 +461,9 @@ export class RoomSessionManager<T extends IODefs = IODefs> {
             return;
         }
 
+        // Clients retry 1013. Evict keeps 1000, so a kick stays closed.
         await this._unregisterSockets({
-            code: 1000,
+            code: 1013,
             reason: "Ping timed out.",
             sockets: quitting,
             closeSocket: true,
