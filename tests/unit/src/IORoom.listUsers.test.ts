@@ -25,10 +25,12 @@ const sendListUsers = async (
         requestId?: string;
     } = {},
 ): Promise<void> => {
+    const { requestId = globalThis.crypto.randomUUID(), ...rest } = params;
+
     await room.onMessage(socket)({
         data: JSON.stringify({
             type: "$listUsers",
-            data: params,
+            data: { requestId, ...rest },
         }),
     });
 };

@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 const BASE_CLIENT_EVENT_KEYS = Object.keys({
     $getOthers: true,
     $initializeSession: true,
+    $invokePresenceProcedure: true,
+    $invokeStorageProcedure: true,
     $listUsers: true,
     $ping: true,
     $syncStorage: true,
@@ -23,6 +25,8 @@ describe("createBaseRouter", () => {
             [
                 "$getOthers",
                 "$initializeSession",
+                "$invokePresenceProcedure",
+                "$invokeStorageProcedure",
                 "$listUsers",
                 "$ping",
                 "$syncStorage",
@@ -63,7 +67,14 @@ describe("createBaseRouter", () => {
             expect(shape(name)).toEqual({ broadcast: true, self: false });
         }
 
-        for (const name of ["$ping", "$getOthers", "$listUsers", "$syncStorage"]) {
+        for (const name of [
+            "$ping",
+            "$getOthers",
+            "$listUsers",
+            "$syncStorage",
+            "$invokePresenceProcedure",
+            "$invokeStorageProcedure",
+        ]) {
             expect(shape(name)).toEqual({ broadcast: false, self: true });
         }
     });
