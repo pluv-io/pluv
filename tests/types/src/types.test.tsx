@@ -409,6 +409,28 @@ room.storage.addMessage({ id: "item" });
 // @ts-expect-error unknown storage procedure
 room.storage.missing({ text: "hello" });
 
+expectTypeOf(room.server.presence.select).toBeCallableWith({ id: "item" });
+expectTypeOf(room.server.presence.select).parameters.toEqualTypeOf<[{ id: string | null }]>();
+expectTypeOf(room.server.presence.select).returns.toEqualTypeOf<
+    Promise<{ cursor: { x: number; y: number } | null } | null>
+>();
+expectTypeOf(room.server.presence).toBeCallableWith("select", { id: null });
+expectTypeOf(room.server.storage.addMessage).toBeCallableWith({ text: "hello" });
+expectTypeOf(room.server.storage.addMessage).returns.toEqualTypeOf<Promise<void>>();
+expectTypeOf(room.server.storage).toBeCallableWith("addMessage", { text: "world" });
+
+void room.server.presence.select({ id: "item" });
+void room.server.storage.addMessage({ text: "hello" });
+
+// @ts-expect-error presence input must match the procedure schema
+void room.server.presence.select({ id: 1 });
+// @ts-expect-error unknown presence procedure
+void room.server.presence.missing({ id: null });
+// @ts-expect-error storage input must match the procedure schema
+void room.server.storage.addMessage({ text: 1 });
+// @ts-expect-error unknown storage procedure
+void room.server.storage.missing({ text: "hello" });
+
 declare const ioRoom: InferIORoom<typeof ioServer>;
 const sessions = manageSessions(ioRoom);
 
