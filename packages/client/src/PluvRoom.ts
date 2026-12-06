@@ -1870,8 +1870,8 @@ export class PluvRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLike
             typeof this._reconnectTimeoutMs === "number"
                 ? this._reconnectTimeoutMs
                 : this._reconnectTimeoutMs({ attempts: this._state.connection.attempts });
-        const clampedMs = Math.max(
-            Math.min(MIN_RECONNECT_TIMEOUT_MS, timeoutMs),
+        const clampedMs = Math.min(
+            Math.max(MIN_RECONNECT_TIMEOUT_MS, timeoutMs),
             MAX_RECONNECT_TIMEOUT_MS,
         );
 

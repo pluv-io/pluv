@@ -50,7 +50,7 @@ type RoomInternal = {
     };
 };
 
-const createRoom = () => {
+const createRoom = (options?: { connected?: boolean; reconnectTimeoutMs?: number }) => {
     const treaty = createTreaty({
         user: z.object({ id: z.string() }),
         presence: z.object({}),
@@ -65,6 +65,9 @@ const createRoom = () => {
         initialPresence: {},
         initialStorage: { content: "" },
         wsEndpoint: "ws://127.0.0.1/room",
+        ...(typeof options?.reconnectTimeoutMs === "number"
+            ? { reconnectTimeoutMs: options.reconnectTimeoutMs }
+            : {}),
     });
     const internal = room as unknown as RoomInternal;
     const socket: LiveSocket = {
@@ -78,8 +81,10 @@ const createRoom = () => {
         removeEventListener() {},
     };
 
-    internal._state.connection.state = ConnectionState.Open;
-    internal._state.webSocket = socket;
+    if (options?.connected !== false) {
+        internal._state.connection.state = ConnectionState.Open;
+        internal._state.webSocket = socket;
+    }
 
     return { internal, room, socket };
 };
@@ -150,5 +155,39 @@ describe("PluvRoom reconnect", () => {
         await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS);
 
         expect(socket.sent).toEqual([]);
+    });
+
+    it("retries authorization inside the configured delay", async () => {
+        const assertDelay = async (configuredMs: number, delayMs: number) => {
+            vi.useFakeTimers({
+                toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+            });
+
+            try {
+                const fetchMock = vi.fn(async () => new Response("no", { status: 401 }));
+
+                vi.stubGlobal("fetch", fetchMock);
+                vi.stubGlobal("WebSocket", FakeWebSocket);
+                const { room } = createRoom({
+                    connected: false,
+                    reconnectTimeoutMs: configuredMs,
+                });
+
+                await room.connect({ metadata: {} });
+                expect(fetchMock).toHaveBeenCalledTimes(1);
+
+                await vi.advanceTimersByTimeAsync(delayMs - 1);
+                expect(fetchMock).toHaveBeenCalledTimes(1);
+
+                await vi.advanceTimersByTimeAsync(1);
+                expect(fetchMock).toHaveBeenCalledTimes(2);
+            } finally {
+                vi.useRealTimers();
+            }
+        };
+
+        await assertDelay(500, 1_000);
+        await assertDelay(5_000, 5_000);
+        await assertDelay(90_000, 60_000);
     });
 });
