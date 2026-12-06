@@ -6,6 +6,8 @@ type PendingRequest = {
 
 /**
  * Correlate in-flight request ids to replies on a multiplexed socket.
+ * After a timeout, `complete` drops the waiter; a late server reply returns false
+ * and does not change the already-settled promise.
  */
 export class PendingRequestManager {
     private readonly _waiters = new Map<string, PendingRequest>();

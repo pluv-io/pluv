@@ -569,6 +569,25 @@ export class UsersManager<TIO extends IOLike, TPresence extends Record<string, a
     }
 
     /**
+     * Authoritative presence from a completed server presence RPC. Unlike
+     * `$presenceUpdated` echoes, this is not gated on local in-flight writes.
+     * The result duplicates the broadcast echo, so apply only when seq is
+     * strictly newer than the last applied remote seq.
+     */
+    public tryApplyMyPresenceFromServerProcedure(
+        patch: Partial<TPresence>,
+        presenceSeq: number,
+    ): TPresence | null {
+        if (!this._myself) return null;
+
+        const clientKey = this._clientKeyFromInfo(this._myself);
+
+        if (!this._isNewerPresenceSeq(clientKey, presenceSeq)) return null;
+
+        return this.updateMyPresence(patch, presenceSeq);
+    }
+
+    /**
      * @description This method need not care about being connected. This is because a user should
      * be able to view and update their own presence without being online
      * @date April 20, 2025

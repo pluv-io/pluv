@@ -11,6 +11,7 @@ import type {
     OtherSubscriptionCallback,
     OthersSubscriptionCallback,
     PresenceProcedureProxy,
+    ServerRoomProxy,
     RoomError,
     RoomErrorSubscriptionCallback,
     RoomEventListenerMap,
@@ -44,6 +45,7 @@ import type { UsersManagerConfig } from "./UsersManager";
 import { UsersManager } from "./UsersManager";
 import { UsersNotifier } from "./UsersNotifier";
 import { MAX_PRESENCE_SIZE_BYTES } from "./constants";
+import { createNamedProcedureProxy } from "./createNamedProcedureProxy";
 import type {
     InferClientInput,
     InferClientOutput,
@@ -335,6 +337,15 @@ export class MockedRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLi
         });
     };
 
+    /**
+     * Test stand-in for `PluvRoom.server`. Runs the local treaty when resolvers
+     * are present. A schema-only treaty throws on an unknown procedure.
+     */
+    public readonly server = {
+        presence: createNamedProcedureProxy((name, data) => this._invokeServerPresence(name, data)),
+        storage: createNamedProcedureProxy((name, data) => this._invokeServerStorage(name, data)),
+    } as ServerRoomProxy<TDefs["treaty"], InferClientPresence<TDefs> | null>;
+
     public presence = new Proxy(
         async (name: string, data: unknown): Promise<void> => {
             await this._runPresenceProcedure(name, data);
@@ -581,6 +592,32 @@ export class MockedRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLi
     ): (() => void) => {
         return this._usersNotifier.subscribeOther(userId, callback, options);
     };
+
+    private async _invokeServerPresence(
+        name: string,
+        data: unknown,
+    ): Promise<InferClientPresence<TDefs> | null> {
+        if (!this._usersManager.myself) {
+            throw new Error("Cannot run a treaty procedure before the local user is available");
+        }
+
+        await this._runPresenceProcedure(name, data);
+
+        return this.getMyPresence();
+    }
+
+    private async _invokeServerStorage(name: string, data: unknown): Promise<void> {
+        if (!this._usersManager.myself) {
+            throw new Error("Cannot run a treaty procedure before the local user is available");
+        }
+
+        if (!this.getStorageLoaded()) {
+            throw new Error("Cannot run a treaty storage procedure until storage is loaded");
+        }
+
+        this._runStorageProcedure(name, data);
+        await this._storageCommits;
+    }
 
     private async _runPresenceProcedure(name: string, data: unknown): Promise<void> {
         const procedures = this._treaty._defs.procedures.presence;
