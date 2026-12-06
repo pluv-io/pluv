@@ -1812,7 +1812,10 @@ export class PluvRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLike
         switch (this._state.connection.state) {
             case ConnectionState.Open: {
                 this._clearInterval(this._intervals.heartbeat);
-                setInterval(this._heartbeat.bind(this), HEARTBEAT_INTERVAL_MS);
+                this._intervals.heartbeat = setInterval(
+                    this._heartbeat.bind(this),
+                    HEARTBEAT_INTERVAL_MS,
+                ) as unknown as number;
 
                 return;
             }
@@ -1888,6 +1891,12 @@ export class PluvRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLike
          * @date April 28, 2025
          */
         if (this._state.connection.state === ConnectionState.Closed) return;
+
+        this._updateState((oldState) => {
+            oldState.connection.state = ConnectionState.Unavailable;
+
+            return oldState;
+        });
 
         const metadata = this._lastMetadata;
         const params = (typeof metadata === "undefined" ? [] : [{ metadata }]) as RoomConnectParams<
