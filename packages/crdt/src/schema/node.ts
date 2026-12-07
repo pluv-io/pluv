@@ -83,15 +83,15 @@ export const createSchemaNode = <
 };
 
 export const isJsonSchema = (node: AnySchemaNode): boolean => {
-    if (node.kind === "optional") {
+    if (node.kind === "$optional") {
         const inner = (node as AnySchemaNode & { inner: AnySchemaNode }).inner;
         return isJsonSchema(inner);
     }
 
     if (
-        node.kind === "union" ||
-        node.kind === "intersection" ||
-        node.kind === "discriminatedUnion"
+        node.kind === "$union" ||
+        node.kind === "$intersection" ||
+        node.kind === "$discriminatedUnion"
     ) {
         const options = (node as AnySchemaNode & { options: readonly AnySchemaNode[] }).options;
         return options.every(isJsonSchema);
@@ -115,8 +115,8 @@ export const isJsonSchema = (node: AnySchemaNode): boolean => {
 
 export const isOptionalNode = (
     node: AnySchemaNode,
-): node is AnySchemaNode & { kind: "optional"; inner: AnySchemaNode } => {
-    return node.kind === "optional";
+): node is AnySchemaNode & { kind: "$optional"; inner: AnySchemaNode } => {
+    return node.kind === "$optional";
 };
 
 export const unwrapOptional = (node: AnySchemaNode): AnySchemaNode => {
@@ -132,7 +132,7 @@ export const assertJsonSchema = (node: AnySchemaNode, context: string): void => 
 export const assertNotOptional = (node: AnySchemaNode, context: string): void => {
     if (isOptionalNode(node)) {
         throw new CrdtSchemaError(
-            `${context} cannot be optional; s.$optional is only valid on s.object fields`,
+            `${context} cannot be optional; json.$optional is only valid on json.object fields`,
         );
     }
 };

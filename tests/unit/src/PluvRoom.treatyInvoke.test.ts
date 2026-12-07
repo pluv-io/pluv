@@ -1,6 +1,6 @@
 import { MockedRoom, PluvRoom } from "@pluv/client";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
 import { ConnectionState, StorageState } from "@pluv/types";
 import { describe, expect, it, vi } from "vitest";
@@ -9,8 +9,8 @@ import { deferred, tick } from "./__utils__";
 
 const user = z.object({ id: z.string() });
 const presence = z.object({ selectionId: z.string().nullable() });
-const storage = yjs.schema({
-    messages: yjs.yArray(s.string()),
+const storage = y.schema({
+    messages: y.yArray(json.string()),
 });
 
 const t = createTreaty({ user, presence, storage });

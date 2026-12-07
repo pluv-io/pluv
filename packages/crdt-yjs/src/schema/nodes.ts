@@ -36,13 +36,13 @@ export type YjsXmlElementNode = SchemaNode<"yXmlElement", YXmlElement, string, n
 export type YjsXmlFragmentNode = SchemaNode<"yXmlFragment", YXmlFragment, string, never>;
 
 export const yArray = <TItem extends AnySchemaNode>(item: TItem): YjsArrayNode<TItem> => {
-    assertNotOptional(item, "yjs.yArray item");
+    assertNotOptional(item, "y.yArray item");
 
     return createSchemaNode("yArray", { item }) as YjsArrayNode<TItem>;
 };
 
 export const yMap = <TValue extends AnySchemaNode>(value: TValue): YjsMapNode<TValue> => {
-    assertNotOptional(value, "yjs.yMap value");
+    assertNotOptional(value, "y.yMap value");
 
     return createSchemaNode("yMap", { value }) as YjsMapNode<TValue>;
 };

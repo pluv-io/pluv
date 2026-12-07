@@ -1,5 +1,5 @@
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
 import { z } from "zod";
 
@@ -12,9 +12,9 @@ export const treaty = createTreaty({
         blocknote: z.any().default({}),
         count: z.number(),
     }),
-    storage: yjs.schema({
-        blocknote: yjs.yXmlFragment(),
-        messages: yjs.yArray(yjs.yMap(s.string())),
-        slate: yjs.yXmlText(),
+    storage: y.schema({
+        blocknote: y.yXmlFragment(),
+        messages: y.yArray(y.yMap(json.string())),
+        slate: y.yXmlText(),
     }),
 });

@@ -1,5 +1,5 @@
 import { createClient, type PluvClient } from "@pluv/client";
-import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createIO, type IODefs } from "@pluv/io";
 import { platformCloudflare } from "@pluv/platform-cloudflare";
 import { createTreaty } from "@pluv/treaty";
@@ -14,7 +14,7 @@ const treaty = createTreaty({
         id: z.string(),
         name: z.string(),
     }),
-    storage: yjs.schema({}),
+    storage: y.schema({}),
 });
 
 const io = createIO()

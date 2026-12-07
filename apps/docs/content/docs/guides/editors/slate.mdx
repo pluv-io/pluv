@@ -57,20 +57,21 @@ export const SlateEditor: FC<SlateEditorProps> = () => {
 };
 ```
 
-Define a shared [treaty](/docs/guides/treaty) with a [Yjs.XmlText](https://docs.yjs.dev/api/shared-types/y.xmltext) for Slate's editor contents. Xml types are not JSON-seedable. Declare `yjs.yXmlText()` on the treaty and initialize the empty document when binding the editor (see `normalizeNode` below, or `slateNodesToInsertDelta` from `@slate-yjs/core` at connect time).
+Define a shared [treaty](/docs/guides/treaty) with a [Yjs.XmlText](https://docs.yjs.dev/api/shared-types/y.xmltext) for Slate's editor contents. Xml types are not JSON-seedable. Declare `y.yXmlText()` on the treaty and initialize the empty document when binding the editor (see `normalizeNode` below, or `slateNodesToInsertDelta` from `@slate-yjs/core` at connect time).
 
 ```ts
 // shared/treaty.ts
 import { createTreaty } from "@pluv/treaty";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { z } from "zod";
 
 export const treaty = createTreaty({
   user: z.object({
     id: z.string(),
   }),
-  storage: yjs.schema({
-    myEditor: yjs.yXmlText(),
+  storage: y.schema({
+    myEditor: y.yXmlText(),
   }),
 });
 ```

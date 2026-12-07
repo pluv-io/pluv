@@ -47,8 +47,7 @@ export {
     toAst,
     unwrapOptional,
 } from "./node";
-export { fromJSON, s } from "./s";
-export { $discriminatedUnion, $intersection, $nullable, $optional, $union } from "./s";
+export { fromJSON } from "./json";
 export {
     assertJsonValue,
     canHydrate,

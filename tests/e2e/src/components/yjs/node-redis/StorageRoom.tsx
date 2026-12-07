@@ -31,7 +31,7 @@ export const StorageRoom: FC<StorageRoomProps> = () => {
                     onClick={() => {
                         transact(() => {
                             sharedType?.push([
-                                yjs.map([
+                                yjs.yMap([
                                     ["message", `new message ${messages?.length ?? 0}`],
                                     ["name", "John Doe"],
                                 ]),

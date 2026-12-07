@@ -1,5 +1,5 @@
-import { yjs } from "@pluv/crdt-yjs";
-import { loro } from "@pluv/crdt-loro";
+import { y } from "@pluv/crdt-yjs/schema";
+import { l } from "@pluv/crdt-loro/schema";
 import type { IOConfigParams } from "@pluv/io";
 import { createIO } from "@pluv/io";
 import { createTreaty, type Treaty } from "@pluv/treaty";
@@ -21,20 +21,20 @@ export const testTreaty = createTreaty({
     user: testAuthorizeUser,
 });
 
-type TestYjsStorage = ReturnType<typeof yjs.schema<{}>>;
+type TestYjsStorage = ReturnType<typeof y.schema<{}>>;
 type TestYjsTreaty = Treaty<typeof testAuthorizeUser, undefined, TestYjsStorage>;
 
 export const testYjsTreaty: TestYjsTreaty = createTreaty({
     user: testAuthorizeUser,
-    storage: yjs.schema({}),
+    storage: y.schema({}),
 });
 
-type TestLoroStorage = ReturnType<typeof loro.schema<{}>>;
+type TestLoroStorage = ReturnType<typeof l.schema<{}>>;
 type TestLoroTreaty = Treaty<typeof testAuthorizeUser, undefined, TestLoroStorage>;
 
 export const testLoroTreaty: TestLoroTreaty = createTreaty({
     user: testAuthorizeUser,
-    storage: loro.schema({}),
+    storage: l.schema({}),
 });
 
 export const testAuthorize = {

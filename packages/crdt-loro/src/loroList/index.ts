@@ -1,0 +1,1 @@
+export { loroList } from "./loroList";

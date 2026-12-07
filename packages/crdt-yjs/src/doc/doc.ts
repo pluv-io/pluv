@@ -1,4 +1,4 @@
-import { schema } from "../schema/schema";
+import { schema } from "../schema/ySchema";
 import { YjsSchema } from "./YjsSchema";
 
 export const doc = (_value?: any): YjsSchema => {

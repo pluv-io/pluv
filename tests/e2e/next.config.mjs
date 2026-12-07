@@ -21,7 +21,11 @@ const config = {
         webpackConfig.resolve ??= {};
         webpackConfig.resolve.alias = {
             ...webpackConfig.resolve.alias,
-            "@pluv/crdt-loro": path.resolve(__dirname, "../../packages/crdt-loro/dist/browser.mjs"),
+            // Exact match only — subpaths (e.g. /schema) use package.json exports.
+            "@pluv/crdt-loro$": path.resolve(
+                __dirname,
+                "../../packages/crdt-loro/dist/browser.mjs",
+            ),
             yjs: path.dirname(require.resolve("yjs/package.json")),
         };
 

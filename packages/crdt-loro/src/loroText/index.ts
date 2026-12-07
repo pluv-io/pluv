@@ -1,0 +1,1 @@
+export { loroText } from "./loroText";

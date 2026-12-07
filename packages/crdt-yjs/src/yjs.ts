@@ -1,11 +1,10 @@
-export { array } from "./array";
 export { awareness } from "./awareness";
 export { doc } from "./doc";
-export { map } from "./map";
 export { provider } from "./provider";
-export { schema, yArray, yMap, yText, yXmlElement, yXmlFragment, yXmlText } from "./schema";
-export { text } from "./text";
-export { xmlElement } from "./xmlElement";
-export { xmlFragment } from "./xmlFragment";
-export { xmlText } from "./xmlText";
+export { yArray } from "./yArray";
+export { yMap } from "./yMap";
+export { yText } from "./yText";
+export { yXmlElement } from "./yXmlElement";
+export { yXmlFragment } from "./yXmlFragment";
+export { yXmlText } from "./yXmlText";
 export const kind = "yjs" as const;

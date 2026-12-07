@@ -53,6 +53,7 @@ Then define a shared [treaty](/docs/guides/treaty) with Yjs storage and presence
 // shared/treaty.ts
 import { createTreaty } from "@pluv/treaty";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { z } from "zod";
 
 export const treaty = createTreaty({
@@ -62,8 +63,8 @@ export const treaty = createTreaty({
   presence: z.object({
     myAwareness: z.any().default({}),
   }),
-  storage: yjs.schema({
-    myEditor: yjs.yXmlFragment(),
+  storage: y.schema({
+    myEditor: y.yXmlFragment(),
   }),
 });
 ```
@@ -103,6 +104,7 @@ The `useCreateBlockNote` hook takes in a `Y.XmlFragment` as an input; however, t
 import { BlockNoteView } from "@blocknote/mantine";
 import { useCreateBlockNote } from "@blocknote/react";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import type { FC } from "react";
 import { useMemo } from "react";
 import type { XmlFragment as YXmlFragment } from "yjs";

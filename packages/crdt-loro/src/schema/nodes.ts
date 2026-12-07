@@ -41,13 +41,13 @@ export type LoroCounterNode = SchemaNode<"loroCounter", LoroCounter, number, num
 export type LoroTreeNode = SchemaNode<"loroTree", LoroTree, unknown, never>;
 
 export const loroList = <TItem extends AnySchemaNode>(item: TItem): LoroListNode<TItem> => {
-    assertNotOptional(item, "loro.loroList item");
+    assertNotOptional(item, "l.loroList item");
 
     return createSchemaNode("loroList", { item }) as LoroListNode<TItem>;
 };
 
 export const loroMap = <TValue extends AnySchemaNode>(value: TValue): LoroMapNode<TValue> => {
-    assertNotOptional(value, "loro.loroMap value");
+    assertNotOptional(value, "l.loroMap value");
 
     return createSchemaNode("loroMap", { value }) as LoroMapNode<TValue>;
 };
@@ -59,7 +59,7 @@ export const loroText = (): LoroTextNode => {
 export const loroMovableList = <TItem extends AnySchemaNode>(
     item: TItem,
 ): LoroMovableListNode<TItem> => {
-    assertNotOptional(item, "loro.loroMovableList item");
+    assertNotOptional(item, "l.loroMovableList item");
 
     return createSchemaNode("loroMovableList", { item }) as LoroMovableListNode<TItem>;
 };

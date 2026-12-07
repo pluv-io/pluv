@@ -9,12 +9,15 @@ Generally, it is recommended to use framework-specific bindings for your particu
 
 To install pluv.io for your framework-agnostic frontend, we will install the following packages from pluv.io:
 
-| Purpose                                                 | Location | Package        |
-|---------------------------------------------------------|----------|----------------|
+| Purpose                                                 | Location | Package / import |
+|---------------------------------------------------------|----------|------------------|
 | Call and listen to events. Interact with shared storage | Client   | `@pluv/client` |
 | Shared user, presence, and storage contract             | Both     | `@pluv/treaty` |
-| Storage schema                                          | Both     | `@pluv/crdt`   |
-| yjs CRDT                                                | Both     | `@pluv/crdt-yjs` |
+| JSON field types inside storage (`json.string`, …)      | Both     | `@pluv/crdt/schema` |
+| Yjs storage shape (`y.schema`, `y.yArray`, …)         | Both     | `@pluv/crdt-yjs/schema` |
+| Yjs runtime (`yjs.yText`, `yjs.provider`, …)            | Both     | `@pluv/crdt-yjs` |
+| Loro storage shape (`l.schema`, `l.loroList`, …)      | Both     | `@pluv/crdt-loro/schema` |
+| Loro runtime (`loro.loroText`, `loro.doc`, …)           | Both     | `@pluv/crdt-loro` |
 
 
 ### Installation Example
@@ -27,11 +30,12 @@ npm install @pluv/client @pluv/treaty
 # Client peer dependencies
 npm install zod
 
-# Optional if you wish to use CRDT storage
-# For storage capabilities
+# Optional if you wish to use CRDT storage (Yjs)
 npm install @pluv/crdt @pluv/crdt-yjs
-# Storage peer dependencies
+# Yjs is a peer dependency of @pluv/crdt-yjs
 npm install yjs
+# Declare shapes in the treaty with `json` from @pluv/crdt/schema
+# and `y` from @pluv/crdt-yjs/schema — see /docs/guides/storage/yjs
 ```
 
 ## Creating a PluvClient

@@ -1,5 +1,7 @@
 import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { describe, expect, it } from "vitest";
 
 const AUTHORED_CONTENT = "authored app json";
@@ -9,15 +11,15 @@ const scenarios = [
         name: "yjs",
         empty: () => yjs.doc().getEmpty(),
         authored: () =>
-            yjs
+            y
                 .schema({
-                    content: yjs.yText(),
+                    content: y.yText(),
                 })
                 .getInitialized({ content: AUTHORED_CONTENT }),
         encoded: () =>
-            yjs
+            y
                 .schema({
-                    content: yjs.yText(),
+                    content: y.yText(),
                 })
                 .getInitialized({ content: AUTHORED_CONTENT })
                 .getEncodedState(),
@@ -27,15 +29,15 @@ const scenarios = [
         name: "loro",
         empty: () => loro.doc().getEmpty(),
         authored: () =>
-            loro
+            l
                 .schema({
-                    content: loro.loroText(),
+                    content: l.loroText(),
                 })
                 .getInitialized({ content: AUTHORED_CONTENT }),
         encoded: () =>
-            loro
+            l
                 .schema({
-                    content: loro.loroText(),
+                    content: l.loroText(),
                 })
                 .getInitialized({ content: AUTHORED_CONTENT })
                 .getEncodedState(),

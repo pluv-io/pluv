@@ -1,5 +1,6 @@
-import { s } from "@pluv/crdt";
+import { json } from "@pluv/crdt/schema";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
 import { z } from "zod";
 
@@ -11,8 +12,8 @@ const t = createTreaty({
     presence: z.object({
         count: z.number(),
     }),
-    storage: yjs.schema({
-        messages: yjs.yArray(yjs.yMap(s.string())),
+    storage: y.schema({
+        messages: y.yArray(y.yMap(json.string())),
     }),
 });
 
@@ -24,7 +25,7 @@ const addMessage = t.procedure.storage
     .input(z.object({ message: z.string(), name: z.string() }))
     .resolve(({ message, name }, { storage }) => {
         storage.messages.push([
-            yjs.map([
+            yjs.yMap([
                 ["message", message],
                 ["name", name],
             ]),

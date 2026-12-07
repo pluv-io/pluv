@@ -1,7 +1,7 @@
 // oxlint-disable no-shadow
 import { createClient } from "@pluv/client";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { manageSessions, createIO, type InferIORoom } from "@pluv/io";
 import { platformCloudflare } from "@pluv/platform-cloudflare";
 import { createBundle } from "@pluv/react";
@@ -15,8 +15,8 @@ const user = z.object({
     id: z.string(),
 });
 
-const storage = yjs.schema({
-    messages: yjs.yArray(s.string()),
+const storage = y.schema({
+    messages: y.yArray(json.string()),
 });
 
 const treaty = createTreaty({

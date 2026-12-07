@@ -5,13 +5,14 @@ description: "Breaking changes when upgrading from pluv.io v5 to v6, including t
 
 ## Treaty replaces authorize.user, crdt, and client presence/storage
 
-User, presence, and storage are one isomorphic [treaty](/docs/guides/treaty). Import the same value on the server and the client. `authorize.user`, `crdt: yjs | loro`, and client `presence` / `storage` options are removed. JWT leftover is `secret`. `yjs.storage` / `loro.storage` are gone. `yjs.schema` / `loro.schema` are the factories.
+User, presence, and storage are one isomorphic [treaty](/docs/guides/treaty). Import the same value on the server and the client. `authorize.user`, `crdt: yjs | loro`, and client `presence` / `storage` options are removed. JWT leftover is `secret`. `yjs.storage` / `loro.storage` are gone. `y.schema` / `l.schema` are the factories.
 
 ```ts
 // shared/treaty.ts
 import { createTreaty } from "@pluv/treaty";
-import { s } from "@pluv/crdt";
+import { json } from "@pluv/crdt/schema";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { z } from "zod";
 
 const t = createTreaty({
@@ -22,8 +23,8 @@ const t = createTreaty({
   presence: z.object({
     selectionId: z.string().nullable(),
   }),
-  storage: yjs.schema({
-    messages: yjs.yArray(s.string()),
+  storage: y.schema({
+    messages: y.yArray(json.string()),
   }),
 });
 
@@ -56,7 +57,7 @@ const client = createClient<typeof ioServer>().config({
   authEndpoint: () => "",
   presence: z.object({ selectionId: z.string().nullable() }),
   storage: yjs.storage({
-    schema: yjs.schema({ messages: yjs.yArray(s.string()) }),
+    schema: y.schema({ messages: y.yArray(json.string()) }),
   }),
 });
 
@@ -109,13 +110,14 @@ Cloudflare/Node `infer((i) => ({ env }))` on the platform is unchanged.
 
 ## Storage schema and JSON seeds
 
-`yjs.doc((t) => …)` and `loro.doc((t) => …)` builders are removed. Declare storage with `yjs.schema` / `loro.schema` on the treaty. Seed with JSON in `initialStorage`.
+`yjs.doc((t) => …)` and `loro.doc((t) => …)` builders are removed. Declare storage with `y.schema` / `l.schema` on the treaty. Seed with JSON in `initialStorage`.
 
-JSON schema leaves live on `s` from `@pluv/crdt`. Top-level fields must be that library's CRDT nodes (`yjs.yArray`, `loro.loroList`, …).
+JSON schema leaves live on `json` from `@pluv/crdt/schema`. Yjs storage fields use `y` from `@pluv/crdt-yjs/schema` (`y.yArray`, `y.yMap`, …). Loro uses `l` from `@pluv/crdt-loro/schema`. Combinator nodes serialize with `$`-prefixed kinds (for example `"$union"`).
 
 ```ts
-import { s } from "@pluv/crdt";
+import { json } from "@pluv/crdt/schema";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import type { ioServer } from "./server/pluv-io";
 import { treaty } from "./shared/treaty";
 
@@ -194,11 +196,11 @@ const messages: YArray<string> | null = room.getStorage("messages");
 messages?.push(["world"]);
 ```
 
-Runtime nested inserts still use `yjs.map()` / `yjs.text()` / `loro.object()` / `loro.list()`. Those helpers return native constructors.
+Runtime nested inserts can use syntactic sugar from `@pluv/crdt-yjs` (`yjs.yMap()`, `yjs.yText()`, …) and `@pluv/crdt-loro` (`loro.loroMap()`, `loro.loroList()`, …), or native constructors from `yjs` / `loro-crdt`. All of these return native shared types and containers.
 
 ## Combinators
 
-Unions, intersections, optionals, and similar combinators are `$`-prefixed on `s` (`s.$union`, `s.$optional`, …). Serialized `kind` values are unprefixed (`"union"`, `"optional"`, …).
+Unions, intersections, optionals, and similar combinators are `$`-prefixed on `json` (`json.$union`, `json.$optional`, …). Serialized `kind` values use the same `$` prefix (`"$union"`, `"$optional"`, …).
 
 ## createIO is platform-then-config
 

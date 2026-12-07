@@ -319,7 +319,7 @@ if (!result.success) {
 
 ### PluvRoom.getStorage
 
-`getStorage(key)` returns the native shared type, such as `Y.Array` with `@pluv/crdt-yjs`. Call this to mutate that type. Returns `null` until storage is loaded, and when `key` is missing. A JSON snapshot is [`getStorageJson`](/docs/api-reference/client#pluvroomgetstoragejson). A listener is [`subscribe.storage`](/docs/api-reference/client#pluvroomsubscribestorage).
+`getStorage(key)` returns the native shared type, such as `Y.Array` with `@pluv/crdt-yjs`. Call this to mutate that type. Returns `null` until storage is loaded, and when `key` is missing. Declare top-level fields on the treaty with `y` from `@pluv/crdt-yjs/schema`; create nested shared types at runtime with `yjs.yText`, `yjs.yMap`, and the other helpers on `@pluv/crdt-yjs` ([Yjs storage guide](/docs/guides/storage/yjs)). A JSON snapshot is [`getStorageJson`](/docs/api-reference/client#pluvroomgetstoragejson). A listener is [`subscribe.storage`](/docs/api-reference/client#pluvroomsubscribestorage).
 
 ```ts
 import { Array as YArray } from "yjs";

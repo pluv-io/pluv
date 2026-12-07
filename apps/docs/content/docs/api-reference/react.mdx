@@ -398,7 +398,7 @@ storage.addMessage({ text: "hello" });
 
 Returns `[TData | null, SharedType | null]`
 
-`useStorageField(key)` returns `[json, sharedType]` for one top-level field. Call this to read a field. Both values are `null` until storage is loaded. With `createBundle(client, { suspense: true })`, the hook waits and both are defined. [`useStorage`](/docs/api-reference/react#usestorage) runs a procedure. [`room.getStorage`](/docs/api-reference/client#pluvroomgetstorage) is the native type. [`room.getStorageJson`](/docs/api-reference/client#pluvroomgetstoragejson) is the snapshot.
+`useStorageField(key)` returns `[json, sharedType]` for one top-level field. Call this to read a field. Both values are `null` until storage is loaded. With `createBundle(client, { suspense: true })`, the hook waits and both are defined. The second value is a native Yjs/Loro type (`Y.Array`, `LoroList`, …). Declare fields on the treaty with `y` / `l` from `@pluv/crdt-yjs/schema` or `@pluv/crdt-loro/schema`; nested runtime inserts use `yjs` / `loro` from the CRDT package root ([Yjs storage](/docs/guides/storage/yjs), [Loro storage](/docs/guides/storage/loro)). [`useStorage`](/docs/api-reference/react#usestorage) runs a procedure. [`room.getStorage`](/docs/api-reference/client#pluvroomgetstorage) is the native type. [`room.getStorageJson`](/docs/api-reference/client#pluvroomgetstoragejson) is the snapshot.
 
 ```tsx
 const [messages, sharedType] = useStorageField("messages");

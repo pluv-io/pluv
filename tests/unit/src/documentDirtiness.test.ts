@@ -1,5 +1,7 @@
 import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { describe, expect, it } from "vitest";
 
 const AUTHORED_CONTENT = "content that the user will delete";
@@ -14,16 +16,16 @@ const scenarios = [
         name: "yjs",
         roomDoc: () => yjs.doc().getEmpty(),
         authoredState: () =>
-            yjs
+            y
                 .schema({
-                    content: yjs.yText(),
+                    content: y.yText(),
                 })
                 .getInitialized({ content: AUTHORED_CONTENT })
                 .getEncodedState(),
         deletedState: () => {
-            const doc = yjs
+            const doc = y
                 .schema({
-                    content: yjs.yText(),
+                    content: y.yText(),
                 })
                 .getInitialized({ content: AUTHORED_CONTENT });
             const text = doc.get("content");
@@ -37,16 +39,16 @@ const scenarios = [
         name: "loro",
         roomDoc: () => loro.doc().getEmpty(),
         authoredState: () =>
-            loro
+            l
                 .schema({
-                    content: loro.loroText(),
+                    content: l.loroText(),
                 })
                 .getInitialized({ content: AUTHORED_CONTENT })
                 .getEncodedState(),
         deletedState: () => {
-            const doc = loro
+            const doc = l
                 .schema({
-                    content: loro.loroText(),
+                    content: l.loroText(),
                 })
                 .getInitialized({ content: AUTHORED_CONTENT });
             const text = doc.get("content");

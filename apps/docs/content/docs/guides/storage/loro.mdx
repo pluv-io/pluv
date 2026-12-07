@@ -19,6 +19,33 @@ npm install @pluv/crdt @pluv/crdt-loro
 npm install loro-crdt
 ```
 
+## Imports
+
+You only `npm install` `@pluv/crdt-loro` once. In code, imports depend on **what you are doing**:
+
+**Describe storage on the treaty** (shared between client and server). Use `l` from `@pluv/crdt-loro/schema`. For plain JSON inside a Loro container, use `json` from `@pluv/crdt/schema`:
+
+```ts
+import { json } from "@pluv/crdt/schema";
+import { l } from "@pluv/crdt-loro/schema";
+
+storage: l.schema({
+  groceries: l.loroList(json.string()),
+}),
+```
+
+**Mutate Loro in the app** (nested containers, commits via `transact`). Import `loro` from the package root `@pluv/crdt-loro`:
+
+```ts
+import { loro } from "@pluv/crdt-loro";
+
+transact(() => {
+  loroMap.setContainer("chat", loro.loroText("hello"));
+});
+```
+
+The `/schema` path keeps treaty files from bundling the Loro runtime when you only need types and builders. Everything below follows this split; see also the [create client](/docs/guides/create-client) dependency table if you want a one-page reference.
+
 ## Enable Loro Storage
 
 > **Note**: The following documentation will use `@pluv/platform-cloudflare`, but these instructions apply for all pluv.io platforms.
@@ -29,6 +56,7 @@ To start, we will first need to specify on the server, which CRDT we intend for 
 // backend.ts
 import { createIO } from "@pluv/io";
 import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 import { platformCloudflare } from "@pluv/platform-cloudflare";
 
 const io = createIO()
@@ -52,14 +80,15 @@ export const ioServer = io.server({
 });
 ```
 
-Then put the `loro.schema` on the shared [treaty](/docs/guides/treaty) and pass that treaty to `createClient`. JSON seeds go in `initialStorage`.
+Then put the `l.schema` on the shared [treaty](/docs/guides/treaty) and pass that treaty to `createClient`. JSON seeds go in `initialStorage`.
 
 ```ts
 // frontend/pluv.ts
 
 import { createClient } from "@pluv/client";
-import { s } from "@pluv/crdt";
+import { json } from "@pluv/crdt/schema";
 import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 import type { InferBundleRoom } from "@pluv/react";
 import { createBundle } from "@pluv/react";
 import type { ioServer } from "../backend";
@@ -84,6 +113,7 @@ Optionally, when we then wrap our room with the `PluvRoomProvider`, we can speci
 // frontend/PluvRoom.tsx
 
 import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 import type { FC, ReactNode } from "react";
 import { PluvRoomProvider } from "./pluv";
 
@@ -126,7 +156,7 @@ export const GroceryList: FC<GroceryListProps> = () => {
 
   return (
     <ul>
-      {/* groceries is the Y.Array JSON serialized (i.e. string[]) */}
+      {/* groceries is the list JSON-serialized (i.e. string[]) */}
       {groceries.map((item, i) => <li key={i}>{item}</li>)}
     </ul>
   );
@@ -141,12 +171,13 @@ To mutate the value of `groceries`, we simply need to perform a mutation to the 
 
 ```tsx
 import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 import { LoroList, LoroMap, LoroText } from "loro-crdt";
 import { useStorageField, useTransact } from "./pluv";
 
 const transact = useTransact();
 
-// "groceries" is a key from the root properties of `loro.schema`
+// "groceries" is a key from the root properties of `l.schema`
 // loroList is a container-type from loro
 const [groceries, loroList] = useStorageField("groceries");
 //                ^? const loroList: LoroList<string> | null
@@ -166,14 +197,15 @@ transact((tx) => {
 
 ## Nesting Loro container types
 
-It isn't so uncommon to want to create a nested structure containing multiple Loro container types. Declare the nested shape on `loro.schema`. JSON seeds stay JSON. Nested CRDT nodes are constructed from that seed at hydrate time.
+It isn't so uncommon to want to create a nested structure containing multiple Loro container types. Declare the nested shape on `l.schema`. JSON seeds stay JSON. Nested CRDT nodes are constructed from that seed at hydrate time.
 
-To declare a top-level container type on the `LoroDoc`, use `loro.loroList`, `loro.loroMap`, `loro.loroText`, and the other schema helpers on `loro.schema`. JSON-only leaves use `s` from `@pluv/crdt`.
+To declare a top-level container type on the `LoroDoc`, use `l.loroList`, `l.loroMap`, `l.loroText`, and the other schema helpers on `l.schema`. JSON-only leaves use `json` from `@pluv/crdt/schema`.
 
 ```ts
 import { createClient } from "@pluv/client";
-import { s } from "@pluv/crdt";
+import { json } from "@pluv/crdt/schema";
 import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 
 const io = createClient().config({
   // ...
@@ -185,18 +217,20 @@ const io = createClient().config({
 });
 ```
 
-Then, to insert a nested container type at runtime, use the `@pluv/crdt-loro` helpers (or the native Loro constructors). These return native Loro types.
+Then, to insert a nested container type at runtime, use the `@pluv/crdt-loro` helpers (or the native Loro constructors). Each helper returns the same native type as `new LoroText()`, `new LoroList()`, and so on.
 
-The functions that are available include the following (linked to their respective Loro container type docs):
-1. [loro.text](https://loro.dev/docs/tutorial/text)
-2. [loro.list](https://loro.dev/docs/tutorial/list#list)
-3. [loro.map](https://loro.dev/docs/tutorial/map)
-4. [loro.tree](https://loro.dev/docs/tutorial/tree)
-5. [loro.moveableList](https://loro.dev/docs/tutorial/list#movablelist)
-6. [loro.counter](https://loro.dev/docs/tutorial/counter)
+The helpers mirror [Loro container types](https://loro.dev/docs/tutorial/loro_doc#container-types):
+
+1. [`loro.loroText`](https://loro.dev/docs/tutorial/text)
+2. [`loro.loroList`](https://loro.dev/docs/tutorial/list#list)
+3. [`loro.loroMap`](https://loro.dev/docs/tutorial/map)
+4. [`loro.loroTree`](https://loro.dev/docs/tutorial/tree)
+5. [`loro.loroMovableList`](https://loro.dev/docs/tutorial/list#movablelist)
+6. [`loro.loroCounter`](https://loro.dev/docs/tutorial/counter)
 
 ```tsx
 import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 import { LoroText } from "loro-crdt";
 import { PluvRoomProvider, useStorageField, useTransact } from "./pluv";
 
@@ -215,7 +249,7 @@ import { PluvRoomProvider, useStorageField, useTransact } from "./pluv";
 </PluvRoomProvider>
 
 const transact = useTransact();
-// "chats" is a key from the root properties of `loro.schema`
+// "chats" is a key from the root properties of `l.schema`
 // loroMap is a container-type from Loro
 const [chats, loroMap] = useStorageField("chats");
 //            ^? const loroMap: LoroMap<Record<string, LoroText>> | null
@@ -224,7 +258,9 @@ transact(() => {
   // The `loro` module from @pluv/crdt-loro returns the native
   // Loro container-types
   // Therefore these are equivalent statements
-  loroMap?.set("chat3", loro.text("hello world!"));
-  loroMap?.set("chat3", new LoroText("hello world!"));
+  loroMap?.setContainer("chat3", loro.loroText("hello world!"));
+  const text = new LoroText();
+  text.insert(0, "hello world!");
+  loroMap?.setContainer("chat3", text);
 });
 ```

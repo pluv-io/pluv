@@ -15,7 +15,7 @@ import {
     VersionVector,
 } from "loro-crdt";
 import { getLoroShare, hydrateTopLevel } from "../schema/hydrate";
-import type { InferLoroJson, InferLoroStorage } from "../schema/schema";
+import type { InferLoroJson, InferLoroStorage } from "../schema/lSchema";
 import type { LoroSchema } from "./LoroSchema";
 import { PendingSpans } from "./PendingSpans";
 

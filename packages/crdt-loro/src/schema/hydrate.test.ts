@@ -1,4 +1,5 @@
-import { CrdtSchemaError, s } from "@pluv/crdt";
+import { CrdtSchemaError } from "@pluv/crdt";
+import { json } from "@pluv/crdt/schema";
 import { LoroList, LoroMap, LoroText } from "loro-crdt";
 import { describe, expect, it } from "vitest";
 import { loroList, loroMap, loroText, schema } from "./index";
@@ -6,7 +7,7 @@ import { loroList, loroMap, loroText, schema } from "./index";
 describe("loro schema hydrate", () => {
     it("inserts JSON leaves into loroList", () => {
         const doc = schema({
-            groceries: loroList(s.string()),
+            groceries: loroList(json.string()),
         }).getInitialized({
             groceries: ["milk", "eggs"],
         });
@@ -20,7 +21,7 @@ describe("loro schema hydrate", () => {
     it("wraps nested CRDT nodes instead of inserting JSON objects", () => {
         const doc = schema({
             chats: loroMap(loroText()),
-            messages: loroList(loroMap(s.string())),
+            messages: loroList(loroMap(json.string())),
         }).getInitialized({
             chats: { note: "hi" },
             messages: [{ message: "hello", name: "ada" }],
@@ -41,7 +42,7 @@ describe("loro schema hydrate", () => {
 
     it("hydrates $union with first-match on seed", () => {
         const doc = schema({
-            mixed: loroList(s.$union([s.string(), loroMap(s.number())])),
+            mixed: loroList(json.$union([json.string(), loroMap(json.number())])),
         }).getInitialized({
             mixed: ["hello", { n: 1 }],
         });
@@ -53,7 +54,7 @@ describe("loro schema hydrate", () => {
 
     it("throws on extra seed keys", () => {
         const factory = schema({
-            groceries: loroList(s.string()),
+            groceries: loroList(json.string()),
         });
 
         expect(() =>
@@ -64,14 +65,14 @@ describe("loro schema hydrate", () => {
         ).toThrow(CrdtSchemaError);
     });
 
-    it("rejects JSON leaves at the top level of loro.schema", () => {
-        expect(() => schema({ messages: s.string() })).toThrow(CrdtSchemaError);
-        expect(() => s.object({ note: loroText() })).toThrow(CrdtSchemaError);
+    it("rejects JSON leaves at the top level of l.schema", () => {
+        expect(() => schema({ messages: json.string() })).toThrow(CrdtSchemaError);
+        expect(() => json.object({ note: loroText() })).toThrow(CrdtSchemaError);
     });
 
     it("round-trips schema through toJSON/fromJSON", () => {
         const original = schema({
-            groceries: loroList(s.string()),
+            groceries: loroList(json.string()),
             note: loroText(),
             chats: loroMap(loroText()),
         });
@@ -84,7 +85,7 @@ describe("loro schema hydrate", () => {
 
     it("rebuilds storage from schema kinds after applying encoded state", () => {
         const factory = schema({
-            messages: loroList(s.string()),
+            messages: loroList(json.string()),
         });
         const initialized = factory.getInitialized({ messages: ["hi"] });
         const empty = factory.getEmpty();

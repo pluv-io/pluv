@@ -1,6 +1,6 @@
 import { createClient } from "@pluv/client";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createIO } from "@pluv/io";
 import { platformCloudflare } from "@pluv/platform-cloudflare";
 import { createTreaty } from "@pluv/treaty";
@@ -49,8 +49,8 @@ type _NoStorageOnPresenceTreaty = typeof presenceTreaty.procedure.storage;
 
 const storageTreaty = createTreaty({
     user: z.object({ id: z.string() }),
-    storage: yjs.schema({
-        messages: yjs.yArray(s.string()),
+    storage: y.schema({
+        messages: y.yArray(json.string()),
     }),
 });
 

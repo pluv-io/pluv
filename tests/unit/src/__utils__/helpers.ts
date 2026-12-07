@@ -1,4 +1,4 @@
-import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 import { Doc as YDoc, encodeStateAsUpdate } from "yjs";
 
 export interface Deferred<T> {
@@ -50,9 +50,9 @@ export const encodedStateWithContent = (text: string): string => {
 };
 
 export const encodedLoroStateWithContent = (text: string): string => {
-    const doc = loro
+    const doc = l
         .schema({
-            content: loro.loroText(),
+            content: l.loroText(),
         })
         .getInitialized({ content: text });
     const encodedState = doc.getEncodedState();

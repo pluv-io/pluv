@@ -39,13 +39,7 @@ export {
     isXmlKind,
     isYjsCrdtKind,
     pickUnionOption,
-    s,
     unwrapOptional,
-    $discriminatedUnion,
-    $intersection,
-    $nullable,
-    $optional,
-    $union,
 } from "./schema";
 export type {
     AnySchemaNode,

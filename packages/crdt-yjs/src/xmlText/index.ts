@@ -1,1 +1,0 @@
-export { xmlText } from "./xmlText";

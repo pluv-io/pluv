@@ -70,6 +70,7 @@ Then define a shared [treaty](/docs/guides/treaty) with Yjs storage and presence
 // shared/treaty.ts
 import { createTreaty } from "@pluv/treaty";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { z } from "zod";
 
 export const treaty = createTreaty({
@@ -79,8 +80,8 @@ export const treaty = createTreaty({
   presence: z.object({
     myAwareness: z.any().default({}),
   }),
-  storage: yjs.schema({
-    root: yjs.yXmlText(),
+  storage: y.schema({
+    root: y.yXmlText(),
   }),
 });
 ```
@@ -119,6 +120,7 @@ import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import type { FC } from "react";
 import { useCallback } from "react";
 import type { Doc as YDoc } from "yjs";

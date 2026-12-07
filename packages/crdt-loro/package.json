@@ -80,6 +80,10 @@
             "types": "./dist/browser.d.mts",
             "default": "./dist/node.mjs"
         },
+        "./schema": {
+            "types": "./dist/schema.d.mts",
+            "default": "./dist/schema.mjs"
+        },
         "./*": "./*"
     }
 }
