@@ -8,10 +8,10 @@ export const JSON_KINDS = [
     "array",
     "object",
     "record",
-    "union",
-    "intersection",
-    "discriminatedUnion",
-    "optional",
+    "$union",
+    "$intersection",
+    "$discriminatedUnion",
+    "$optional",
 ] as const;
 
 export type JsonSchemaKind = (typeof JSON_KINDS)[number];

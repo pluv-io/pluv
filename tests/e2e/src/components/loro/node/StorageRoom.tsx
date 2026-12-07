@@ -32,7 +32,7 @@ export const StorageRoom: FC<StorageRoomProps> = () => {
                         transact((tx) => {
                             tx.messages.insertContainer(
                                 tx.messages.length,
-                                loro.object({
+                                loro.loroMap({
                                     message: `new message ${messages?.length ?? 0}`,
                                     name: "John Doe",
                                 }),

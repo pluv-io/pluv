@@ -1,1 +1,0 @@
-export { xmlFragment } from "./xmlFragment";

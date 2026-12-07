@@ -1,5 +1,5 @@
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
 import { z } from "zod";
 
@@ -11,7 +11,7 @@ export const treaty = createTreaty({
     presence: z.object({
         count: z.number(),
     }),
-    storage: yjs.schema({
-        messages: yjs.yArray(yjs.yMap(s.string())),
+    storage: y.schema({
+        messages: y.yArray(y.yMap(json.string())),
     }),
 });

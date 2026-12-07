@@ -1,7 +1,7 @@
 import { manageSessions } from "@pluv/io";
 import { PersistenceCloudflareTransactionalStorage } from "@pluv/persistence-cloudflare-transactional-storage";
 import { platformCloudflare } from "@pluv/platform-cloudflare";
-import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
     createAuthorizedIO,
@@ -109,7 +109,7 @@ describe("CloudflarePlatform persistence", () => {
         });
 
         const received = socket.messages.findLast((message) => message.type === "$storageReceived");
-        const doc = yjs.schema({}).getEmpty().applyEncodedState({ update: received?.data.state });
+        const doc = y.schema({}).getEmpty().applyEncodedState({ update: received?.data.state });
 
         expect((doc.toJson() as { content?: string }).content).toBe("do");
         expect(reads).toBe(0);

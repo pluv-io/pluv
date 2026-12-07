@@ -1,5 +1,5 @@
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { manageSessions } from "@pluv/io";
 import { createTreaty } from "@pluv/treaty";
 import { describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { createAuthorizedIO, testAuthorizeUser } from "./__utils__";
 describe("IORoom treaty schema", () => {
     it("returns user, presence, and storage schemas with procedure inputs", () => {
         const presence = z.object({ selectionId: z.string().nullable() });
-        const storage = yjs.schema({ messages: yjs.yArray(s.string()) });
+        const storage = y.schema({ messages: y.yArray(json.string()) });
         const treatyBuilder = createTreaty({ user: testAuthorizeUser, presence, storage });
         const select = treatyBuilder.procedure.presence
             .describe("Set the selection")
@@ -72,7 +72,7 @@ describe("IORoom treaty schema", () => {
     });
 
     it("throws when storage cannot serialize its schema", () => {
-        const storage = yjs.schema({ messages: yjs.yArray(s.string()) });
+        const storage = y.schema({ messages: y.yArray(json.string()) });
         storage.toJSON = undefined as never;
         const treaty = createTreaty({ user: testAuthorizeUser, storage });
         const io = createAuthorizedIO({ treaty });

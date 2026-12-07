@@ -12,8 +12,8 @@ Put this in a shared module both sides can import. `user` is required. `presence
 ```ts
 // shared/treaty.ts
 import { createTreaty } from "@pluv/treaty";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { z } from "zod";
 
 const t = createTreaty({
@@ -24,8 +24,8 @@ const t = createTreaty({
   presence: z.object({
     selectionId: z.string().nullable(),
   }),
-  storage: yjs.schema({
-    messages: yjs.yArray(s.string()),
+  storage: y.schema({
+    messages: y.yArray(json.string()),
   }),
 });
 

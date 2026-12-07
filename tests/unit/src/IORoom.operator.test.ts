@@ -1,5 +1,5 @@
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { manageSessions, authorize } from "@pluv/io";
 import { createTreaty } from "@pluv/treaty";
 import { describe, expect, it } from "vitest";
@@ -376,8 +376,8 @@ describe("IORoom operator treaty context", () => {
         selectionId: z.string().nullable(),
         actor: z.string().nullable(),
     });
-    const storage = yjs.schema({
-        messages: yjs.yArray(s.string()),
+    const storage = y.schema({
+        messages: y.yArray(json.string()),
     });
     const t = createTreaty({
         user: testAuthorizeUser,

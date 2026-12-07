@@ -4,7 +4,10 @@ export default defineConfig({
     format: ["esm"],
     dts: true,
     outDir: "dist",
-    entry: "src/index.ts",
+    entry: {
+        index: "src/index.ts",
+        schema: "src/schema-package.ts",
+    },
     target: "esnext",
     sourcemap: true,
     clean: true,

@@ -1,5 +1,5 @@
-import { s } from "@pluv/crdt";
-import { loro } from "@pluv/crdt-loro";
+import { json } from "@pluv/crdt/schema";
+import { l } from "@pluv/crdt-loro/schema";
 import { createTreaty } from "@pluv/treaty";
 import { z } from "zod";
 
@@ -11,7 +11,7 @@ export const treaty = createTreaty({
     presence: z.object({
         count: z.number(),
     }),
-    storage: loro.schema({
-        messages: loro.loroList(loro.loroMap(s.string())),
+    storage: l.schema({
+        messages: l.loroList(l.loroMap(json.string())),
     }),
 });

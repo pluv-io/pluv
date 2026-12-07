@@ -1,5 +1,5 @@
 import { ConnectionState, PluvRoom } from "@pluv/client";
-import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -54,7 +54,7 @@ const createRoom = (options?: { connected?: boolean; reconnectTimeoutMs?: number
     const treaty = createTreaty({
         user: z.object({ id: z.string() }),
         presence: z.object({}),
-        storage: yjs.schema({ content: yjs.yText() }),
+        storage: y.schema({ content: y.yText() }),
     }).router({});
     const room = new PluvRoom("reconnect", {
         authEndpoint: "http://127.0.0.1/authorize",

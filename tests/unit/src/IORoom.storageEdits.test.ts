@@ -1,6 +1,6 @@
 import { manageSessions } from "@pluv/io";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
 import {
     applyUpdate,
@@ -26,8 +26,8 @@ import {
 const presence = z.object({
     selectionId: z.string().nullable(),
 });
-const storage = yjs.schema({
-    messages: yjs.yArray(s.string()),
+const storage = y.schema({
+    messages: y.yArray(json.string()),
 });
 const t = createTreaty({
     user: testAuthorizeUser,
@@ -522,7 +522,7 @@ describe("IORoom storage edits", () => {
 
     it("emits a text delete with its actor", async () => {
         const batches: Edit[][] = [];
-        const textStorage = yjs.schema({ content: yjs.yText() });
+        const textStorage = y.schema({ content: y.yText() });
         const seed = incremental((doc) => {
             doc.getText("content").insert(0, "hi");
         });

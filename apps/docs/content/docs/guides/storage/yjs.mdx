@@ -19,24 +19,50 @@ npm install @pluv/crdt @pluv/crdt-yjs
 npm install yjs
 ```
 
+## Imports
+
+You only `npm install` `@pluv/crdt-yjs` once. In code, imports depend on **what you are doing**:
+
+**Describe storage on the treaty** (shared between client and server). Use `y` from `@pluv/crdt-yjs/schema`. For plain JSON inside a Yjs container (strings in an array, object fields, unions), use `json` from `@pluv/crdt/schema`:
+
+```ts
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
+
+storage: y.schema({
+  groceries: y.yArray(json.string()),
+}),
+```
+
+**Work with Yjs in the app** (nested `yText`, providers, awareness). Import `yjs` from the package root `@pluv/crdt-yjs`:
+
+```ts
+import { yjs } from "@pluv/crdt-yjs";
+
+yMap.set("note", yjs.yText("hello"));
+const provider = yjs.provider({ room, presenceField: "myAwareness" });
+```
+
+The `/schema` path keeps treaty files from bundling the Yjs runtime when you only need types and builders. Everything below follows this split; see also the [create client](/docs/guides/create-client) dependency table if you want a one-page reference.
+
 ## Enable Yjs Storage
 
 > **Note**: The following documentation will use `@pluv/platform-cloudflare`, but these instructions apply for all pluv.io platforms.
 
-To start, put a `yjs.schema` on the shared [treaty](/docs/guides/treaty) and pass that treaty to `createIO`. `getInitialStorage` is required when `treaty.storage` is set.
+To start, put a `y.schema` on the shared [treaty](/docs/guides/treaty) and pass that treaty to `createIO`. `getInitialStorage` is required when `treaty.storage` is set.
 
 ```ts
 // shared/treaty.ts
 import { createTreaty } from "@pluv/treaty";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { z } from "zod";
 
 export const treaty = createTreaty({
   user: z.object({ id: z.string() }),
-  storage: yjs.schema({
+  storage: y.schema({
     // Top-level fields must be Yjs CRDT nodes (yArray, yMap, yText, …)
-    groceries: yjs.yArray(s.string()),
+    groceries: y.yArray(json.string()),
   }),
 });
 ```
@@ -68,7 +94,7 @@ export const ioServer = io.server({
 });
 ```
 
-Then put the `yjs.schema` on the shared [treaty](/docs/guides/treaty) and pass that treaty to `createClient`. JSON seeds go in `initialStorage`.
+Then put the `y.schema` on the shared [treaty](/docs/guides/treaty) and pass that treaty to `createClient`. JSON seeds go in `initialStorage`.
 
 ```ts
 // frontend/pluv.ts
@@ -154,10 +180,11 @@ To mutate the value of `groceries`, we simply need to perform a mutation to the 
 
 ```tsx
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { Array as YArray, Map as YMap, Text as YText } from "yjs";
 import { useStorageField } from "./pluv";
 
-// "groceries" is a key from the root properties of `yjs.schema`
+// "groceries" is a key from the root properties of `y.schema`
 // yArray is a native Y.Array
 const [groceries, yArray] = useStorageField("groceries");
 //                ^? const yArray: YArray<string> | null
@@ -166,14 +193,15 @@ yArray.push(["bread"]);
 
 ## Nesting Yjs shared types
 
-It isn't so uncommon to want to create a nested structure containing multiple Yjs shared-types. Declare the nested shape on `yjs.schema`. JSON seeds stay JSON. Nested CRDT nodes are constructed from that seed at hydrate time.
+It isn't so uncommon to want to create a nested structure containing multiple Yjs shared-types. Declare the nested shape on `y.schema`. JSON seeds stay JSON. Nested CRDT nodes are constructed from that seed at hydrate time.
 
-To declare a top-level shared-type on the `Y.Doc`, use `yjs.yArray`, `yjs.yMap`, `yjs.yText`, and the xml helpers on `yjs.schema`. JSON-only leaves use `s` from `@pluv/crdt`.
+To declare a top-level shared-type on the `Y.Doc`, use `y.yArray`, `y.yMap`, `y.yText`, and the xml helpers on `y.schema`. JSON-only leaves use `json` from `@pluv/crdt/schema`.
 
 ```ts
 import { createClient } from "@pluv/client";
-import { s } from "@pluv/crdt";
+import { json } from "@pluv/crdt/schema";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 
 const io = createClient().config({
   // ...
@@ -187,15 +215,16 @@ const io = createClient().config({
 
 Then, to insert a nested shared-type at runtime, use the `@pluv/crdt-yjs` helpers (or the native Yjs constructors). These return native Yjs types:
 
-1. [yjs.array](https://docs.yjs.dev/api/shared-types/y.array)
-2. [yjs.map](https://docs.yjs.dev/api/shared-types/y.map)
-3. [yjs.text](https://docs.yjs.dev/api/shared-types/y.text)
-4. [yjs.xmlFragment](https://docs.yjs.dev/api/shared-types/y.xmlfragment)
-5. [yjs.xmlElement](https://docs.yjs.dev/api/shared-types/y.xmlelement)
-6. [yjs.xmlText](https://docs.yjs.dev/api/shared-types/y.xmltext)
+1. [`yjs.yArray`](https://docs.yjs.dev/api/shared-types/y.array)
+2. [`yjs.yMap`](https://docs.yjs.dev/api/shared-types/y.map)
+3. [`yjs.yText`](https://docs.yjs.dev/api/shared-types/y.text)
+4. [`yjs.yXmlFragment`](https://docs.yjs.dev/api/shared-types/y.xmlfragment)
+5. [`yjs.yXmlElement`](https://docs.yjs.dev/api/shared-types/y.xmlelement)
+6. [`yjs.yXmlText`](https://docs.yjs.dev/api/shared-types/y.xmltext)
 
 ```tsx
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { Text as YText } from "yjs";
 import { PluvRoomProvider, useStorageField } from "./pluv";
 
@@ -213,14 +242,14 @@ import { PluvRoomProvider, useStorageField } from "./pluv";
   {children}
 </PluvRoomProvider>
 
-// "chats" is a key from the root properties of `yjs.schema`
+// "chats" is a key from the root properties of `y.schema`
 // yMap is a native Y.Map
 const [chats, yMap] = useStorageField("chats");
 //            ^? const yMap: YMap<YText> | null
 
 // The `yjs` module from @pluv/crdt-yjs returns the native Yjs shared-types
 // Therefore these are equivalent statements
-yMap?.set("chat3", yjs.text("hello world"));
+yMap?.set("chat3", yjs.yText("hello world"));
 yMap?.set("chat3", new YText("hello world"));
 ```
 
@@ -233,6 +262,7 @@ See our docs for [BlockNote](/docs/guides/editors/blocknote), [Lexical](/docs/gu
 ```tsx
 import { createClient } from "@pluv/client";
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createBundle } from "@pluv/react";
 import { treaty } from "./shared/treaty";
 
@@ -264,6 +294,7 @@ Yjs also defines an [awareness](https://docs.yjs.dev/api/about-awareness) interf
 ```tsx
 // ...
 import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 
 const room = useRoom();
 

@@ -1,4 +1,5 @@
-import { CrdtSchemaError, s } from "@pluv/crdt";
+import { CrdtSchemaError } from "@pluv/crdt";
+import { json } from "@pluv/crdt/schema";
 import { Array as YArray, Map as YMap, Text as YText } from "yjs";
 import { describe, expect, it } from "vitest";
 import { schema, yArray, yMap, yText, yXmlText } from "./index";
@@ -6,7 +7,7 @@ import { schema, yArray, yMap, yText, yXmlText } from "./index";
 describe("yjs schema hydrate", () => {
     it("inserts JSON leaves into yArray", () => {
         const doc = schema({
-            groceries: yArray(s.string()),
+            groceries: yArray(json.string()),
         }).getInitialized({
             groceries: ["milk", "eggs"],
         });
@@ -20,7 +21,7 @@ describe("yjs schema hydrate", () => {
     it("wraps nested CRDT nodes instead of inserting JSON objects", () => {
         const doc = schema({
             chats: yMap(yText()),
-            messages: yArray(yMap(s.string())),
+            messages: yArray(yMap(json.string())),
         }).getInitialized({
             chats: { note: "hi" },
             messages: [{ message: "hello", name: "ada" }],
@@ -41,7 +42,7 @@ describe("yjs schema hydrate", () => {
 
     it("hydrates $union with first-match on seed", () => {
         const doc = schema({
-            mixed: yArray(s.$union([s.string(), yMap(s.number())])),
+            mixed: yArray(json.$union([json.string(), yMap(json.number())])),
         }).getInitialized({
             mixed: ["hello", { n: 1 }],
         });
@@ -54,7 +55,7 @@ describe("yjs schema hydrate", () => {
 
     it("throws on extra seed keys", () => {
         const factory = schema({
-            groceries: yArray(s.string()),
+            groceries: yArray(json.string()),
         });
 
         expect(() =>
@@ -76,14 +77,14 @@ describe("yjs schema hydrate", () => {
         expect(doc.get("slate").toString()).toBe("");
     });
 
-    it("rejects JSON leaves at the top level of yjs.schema", () => {
-        expect(() => schema({ messages: s.string() })).toThrow(CrdtSchemaError);
-        expect(() => s.object({ note: yText() })).toThrow(CrdtSchemaError);
+    it("rejects JSON leaves at the top level of y.schema", () => {
+        expect(() => schema({ messages: json.string() })).toThrow(CrdtSchemaError);
+        expect(() => json.object({ note: yText() })).toThrow(CrdtSchemaError);
     });
 
     it("round-trips schema through toJSON/fromJSON", () => {
         const original = schema({
-            groceries: yArray(s.string()),
+            groceries: yArray(json.string()),
             note: yText(),
             chats: yMap(yText()),
         });
@@ -96,7 +97,7 @@ describe("yjs schema hydrate", () => {
 
     it("rebuilds storage from schema kinds after applying encoded state", () => {
         const factory = schema({
-            messages: yArray(s.string()),
+            messages: yArray(json.string()),
         });
         const initialized = factory.getInitialized({ messages: ["hi"] });
         const empty = factory.getEmpty();

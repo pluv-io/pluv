@@ -41,6 +41,8 @@
     },
     "exports": {
         ".": "./dist/index.mjs",
+        "./json-J99zrp8H": "./dist/json-J99zrp8H.mjs",
+        "./schema": "./dist/schema.mjs",
         "./*": "./*"
     }
 }

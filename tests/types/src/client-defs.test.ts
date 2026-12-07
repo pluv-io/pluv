@@ -1,7 +1,7 @@
 import { addonIndexedDB } from "@pluv/addon-indexeddb";
 import { createClient, type PluvClient, type PluvRoom, type PluvRoomAddon } from "@pluv/client";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createIO } from "@pluv/io";
 import { platformCloudflare } from "@pluv/platform-cloudflare";
 import { createBundle } from "@pluv/react";
@@ -18,8 +18,8 @@ const treaty = createTreaty({
     presence: z.object({
         cursor: z.object({ x: z.number(), y: z.number() }),
     }),
-    storage: yjs.schema({
-        messages: yjs.yArray(s.string()),
+    storage: y.schema({
+        messages: y.yArray(json.string()),
     }),
 });
 

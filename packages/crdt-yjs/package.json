@@ -50,6 +50,8 @@
     "exports": {
         ".": "./dist/index.mjs",
         "./rolldown-runtime-D3KUYPsf": "./dist/rolldown-runtime-D3KUYPsf.mjs",
+        "./schema": "./dist/schema.mjs",
+        "./ySchema-Cs156hu_": "./dist/ySchema-Cs156hu_.mjs",
         "./*": "./*"
     }
 }

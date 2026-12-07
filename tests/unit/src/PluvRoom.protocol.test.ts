@@ -1,5 +1,5 @@
 import { PluvRoom } from "@pluv/client";
-import { yjs } from "@pluv/crdt-yjs";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -15,7 +15,7 @@ const createRoom = () => {
     const treaty = createTreaty({
         user: z.object({ id: z.string() }),
         presence: z.object({ name: z.string() }),
-        storage: yjs.schema({ content: yjs.yText() }),
+        storage: y.schema({ content: y.yText() }),
     }).router({});
     const room = new PluvRoom("protocol", {
         authEndpoint: () => "",

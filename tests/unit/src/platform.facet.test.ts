@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import type { PluvIOLimits, RoomEffects, SessionRoom } from "@pluv/io";
 import { createIO, deferredResult, isSuspended, manageSessions } from "@pluv/io";
 import { loadUserFacet } from "@pluv/platform/load-user-facet";
@@ -124,7 +124,7 @@ const host = (options?: {
         },
     };
     const presence = z.object({ selectionId: z.string().nullable() });
-    const storage = yjs.schema({ content: yjs.yText(), messages: yjs.yArray(s.string()) });
+    const storage = y.schema({ content: y.yText(), messages: y.yArray(json.string()) });
     const treatyBuilder = createTreaty({ presence, storage, user: testAuthorizeUser });
     const select = treatyBuilder.procedure.presence
         .input(z.object({ id: z.string().nullable() }))
@@ -660,8 +660,8 @@ describe("@pluv/platform", () => {
         const hosted = host({ waitForStorage: () => gate.promise });
         const first = new TestSocket("session-1");
         const second = new TestSocket("session-2");
-        const viewed = yjs
-            .schema({ content: yjs.yText(), messages: yjs.yArray(s.string()) })
+        const viewed = y
+            .schema({ content: y.yText(), messages: y.yArray(json.string()) })
             .getEmpty();
 
         try {
@@ -812,8 +812,8 @@ describe("@pluv/platform", () => {
         });
         const first = new TestSocket("session-1");
         const second = new TestSocket("session-2");
-        const viewed = yjs
-            .schema({ content: yjs.yText(), messages: yjs.yArray(s.string()) })
+        const viewed = y
+            .schema({ content: y.yText(), messages: y.yArray(json.string()) })
             .getEmpty();
 
         try {
@@ -903,8 +903,8 @@ describe("@pluv/platform", () => {
         const first = new TestSocket("session-1");
         const second = new TestSocket("session-2");
         const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-        const viewed = yjs
-            .schema({ content: yjs.yText(), messages: yjs.yArray(s.string()) })
+        const viewed = y
+            .schema({ content: y.yText(), messages: y.yArray(json.string()) })
             .getEmpty();
 
         try {
@@ -951,8 +951,8 @@ describe("@pluv/platform", () => {
         });
         const first = new TestSocket("session-1");
         const second = new TestSocket("session-2");
-        const viewed = yjs
-            .schema({ content: yjs.yText(), messages: yjs.yArray(s.string()) })
+        const viewed = y
+            .schema({ content: y.yText(), messages: y.yArray(json.string()) })
             .getEmpty();
 
         try {
@@ -982,8 +982,8 @@ describe("@pluv/platform", () => {
             delivery.resolve();
             await pending;
 
-            const merged = yjs
-                .schema({ content: yjs.yText(), messages: yjs.yArray(s.string()) })
+            const merged = y
+                .schema({ content: y.yText(), messages: y.yArray(json.string()) })
                 .getEmpty();
 
             try {
@@ -1511,9 +1511,7 @@ describe("@pluv/platform", () => {
             actor: { id: "reloader", kind: "user", operator: null, user: { id: "ada" } },
             input: {},
         });
-        const doc = yjs
-            .schema({ content: yjs.yText(), messages: yjs.yArray(s.string()) })
-            .getEmpty();
+        const doc = y.schema({ content: y.yText(), messages: y.yArray(json.string()) }).getEmpty();
 
         doc.applyEncodedState({ update: loaded.state ?? "" });
         doc.rebuildStorage();

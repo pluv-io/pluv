@@ -19,8 +19,8 @@ You no longer split schemas across `authorize.user`, `createIO({ crdt })`, and `
 ```ts
 // shared/treaty.ts
 import { createTreaty } from "@pluv/treaty";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { z } from "zod";
 
 export const treaty = createTreaty({
@@ -31,8 +31,8 @@ export const treaty = createTreaty({
     presence: z.object({
         selectionId: z.string().nullable(),
     }),
-    storage: yjs.schema({
-        messages: yjs.yArray(s.string()),
+    storage: y.schema({
+        messages: y.yArray(json.string()),
     }),
 });
 ```
@@ -50,7 +50,7 @@ const client = createClient<typeof ioServer>().config({
     authEndpoint: () => "",
     presence: z.object({ selectionId: z.string().nullable() }),
     storage: yjs.storage({
-        schema: yjs.schema({ messages: yjs.yArray(s.string()) }),
+        schema: y.schema({ messages: y.yArray(json.string()) }),
     }),
     initialStorage: { messages: [] },
 });
@@ -71,7 +71,7 @@ const client = createClient<typeof ioServer>().config({
 });
 ```
 
-`yjs.schema` / `loro.schema` are the storage factories (`yjs.storage` / `loro.storage` are removed). Pass `secret` on `.config()`.
+`y.schema` / `l.schema` are the storage factories (`yjs.storage` / `loro.storage` are removed). Pass `secret` on `.config()`.
 
 Use `createClient<typeof ioServer>()` when you need server event types. `createClient().config({ treaty, ... })` still works without a server type; pass the runtime treaty so presence and storage infer correctly.
 

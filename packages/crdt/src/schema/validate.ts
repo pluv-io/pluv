@@ -12,7 +12,7 @@ export const flattenObjectShape = (node: AnySchemaNode): Record<string, AnySchem
         return (node as AnySchemaNode & { shape: Record<string, AnySchemaNode> }).shape;
     }
 
-    if (node.kind === "intersection") {
+    if (node.kind === "$intersection") {
         const options = (node as AnySchemaNode & { options: readonly AnySchemaNode[] }).options;
 
         return options.reduce<Record<string, AnySchemaNode>>((acc, option) => {
@@ -80,12 +80,12 @@ export const validateJson = (node: AnySchemaNode, value: unknown): boolean => {
             const field = (current as AnySchemaNode & { value: AnySchemaNode }).value;
             return Object.values(value).every((entry) => validateJson(field, entry));
         }
-        case "union": {
+        case "$union": {
             const options = (current as AnySchemaNode & { options: readonly AnySchemaNode[] })
                 .options;
             return options.some((option) => validateJson(option, value));
         }
-        case "intersection": {
+        case "$intersection": {
             try {
                 const shape = flattenObjectShape(current);
                 return validateJson({ ...current, kind: "object", shape } as AnySchemaNode, value);
@@ -93,7 +93,7 @@ export const validateJson = (node: AnySchemaNode, value: unknown): boolean => {
                 return false;
             }
         }
-        case "discriminatedUnion": {
+        case "$discriminatedUnion": {
             if (!isPlainObject(value)) return false;
             const discriminator = (current as AnySchemaNode & { discriminator: string })
                 .discriminator;
@@ -133,12 +133,12 @@ export const assertJsonValue = (node: AnySchemaNode, value: unknown, context: st
 };
 
 export const pickUnionOption = (node: AnySchemaNode, value: unknown): AnySchemaNode | null => {
-    if (node.kind === "union") {
+    if (node.kind === "$union") {
         const options = (node as AnySchemaNode & { options: readonly AnySchemaNode[] }).options;
         return options.find((option) => canHydrate(option, value)) ?? null;
     }
 
-    if (node.kind === "discriminatedUnion") {
+    if (node.kind === "$discriminatedUnion") {
         if (!isPlainObject(value)) return null;
         const discriminator = (node as AnySchemaNode & { discriminator: string }).discriminator;
         const options = (node as AnySchemaNode & { options: readonly AnySchemaNode[] }).options;
@@ -158,7 +158,7 @@ export const pickUnionOption = (node: AnySchemaNode, value: unknown): AnySchemaN
 export const canHydrate = (node: AnySchemaNode, value: unknown): boolean => {
     const current = unwrapOptional(node);
 
-    if (current.kind === "union" || current.kind === "discriminatedUnion") {
+    if (current.kind === "$union" || current.kind === "$discriminatedUnion") {
         return pickUnionOption(current, value) !== null;
     }
 

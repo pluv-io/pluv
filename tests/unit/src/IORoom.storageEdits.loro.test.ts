@@ -1,5 +1,5 @@
 import { manageSessions } from "@pluv/io";
-import { loro } from "@pluv/crdt-loro";
+import { l } from "@pluv/crdt-loro/schema";
 import { createTreaty } from "@pluv/treaty";
 import { LoroDoc } from "loro-crdt";
 import { describe, expect, it } from "vitest";
@@ -15,8 +15,8 @@ import {
 const presence = z.object({
     selectionId: z.string().nullable(),
 });
-const storage = loro.schema({
-    content: loro.loroText(),
+const storage = l.schema({
+    content: l.loroText(),
 });
 const t = createTreaty({
     user: testAuthorizeUser,

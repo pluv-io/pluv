@@ -68,7 +68,7 @@ export const PlatformRoom: FC = () => {
                 onClick={() => {
                     transact(() => {
                         sharedType?.push([
-                            yjs.map([
+                            yjs.yMap([
                                 ["message", `new message ${messages?.length ?? 0}`],
                                 ["name", "John Doe"],
                             ]),

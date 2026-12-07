@@ -28,7 +28,7 @@ import {
     snapshotContainsUpdate,
 } from "yjs";
 import { getYjsShare, hydrateTopLevel } from "../schema/hydrate";
-import type { InferYjsJson, InferYjsStorage } from "../schema/schema";
+import type { InferYjsJson, InferYjsStorage } from "../schema/ySchema";
 import type { YjsSchema } from "./YjsSchema";
 
 const MERGE_INTERVAL_MS = 1_000;

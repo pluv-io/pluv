@@ -1,6 +1,6 @@
 import { manageSessions, type SessionRoom } from "@pluv/io";
-import { s } from "@pluv/crdt";
-import { yjs } from "@pluv/crdt-yjs";
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -19,8 +19,8 @@ import {
 const presence = z.object({
     selectionId: z.string().nullable(),
 });
-const storage = yjs.schema({
-    messages: yjs.yArray(s.string()),
+const storage = y.schema({
+    messages: y.yArray(json.string()),
 });
 const t = createTreaty({
     user: testAuthorizeUser,
@@ -510,7 +510,7 @@ describe("IORoom treaty invoke", () => {
         const room = manageSessions(server.createRoom("treaty-prepare-error"));
         const first = new TestSocket("session-1");
         const second = new TestSocket("session-2");
-        const doc = yjs.schema({ messages: yjs.yArray(s.string()) }).getEmpty();
+        const doc = y.schema({ messages: y.yArray(json.string()) }).getEmpty();
 
         try {
             await registerAuthorized(room, first, { io });

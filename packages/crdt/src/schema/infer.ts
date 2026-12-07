@@ -8,16 +8,16 @@ import type {
 import { isOptionalNode } from "./node";
 
 type OptionalKeys<T extends Record<string, AnySchemaNode>> = {
-    [K in keyof T]: T[K] extends { kind: "optional" } ? K : never;
+    [K in keyof T]: T[K] extends { kind: "$optional" } ? K : never;
 }[keyof T];
 
 type RequiredKeys<T extends Record<string, AnySchemaNode>> = Exclude<keyof T, OptionalKeys<T>>;
 
-type InferOptionalInnerJson<T> = T extends { kind: "optional"; inner: infer I }
+type InferOptionalInnerJson<T> = T extends { kind: "$optional"; inner: infer I }
     ? InferNodeJson<I>
     : InferNodeJson<T>;
 
-type InferOptionalInnerSeed<T> = T extends { kind: "optional"; inner: infer I }
+type InferOptionalInnerSeed<T> = T extends { kind: "$optional"; inner: infer I }
     ? InferNodeSeed<I>
     : InferNodeSeed<T>;
 
@@ -78,13 +78,13 @@ export type RecordNode<TValue extends AnySchemaNode> = SchemaNode<
     Record<string, InferNodeSeed<TValue>>
 >;
 export type UnionNode<TOptions extends readonly AnySchemaNode[]> = SchemaNode<
-    "union",
+    "$union",
     UnionStorage<TOptions>,
     UnionJson<TOptions>,
     UnionSeed<TOptions>
 > & { readonly options: TOptions };
 export type IntersectionNode<TOptions extends readonly AnySchemaNode[]> = SchemaNode<
-    "intersection",
+    "$intersection",
     IntersectionJson<TOptions>,
     IntersectionJson<TOptions>,
     IntersectionSeed<TOptions>
@@ -93,7 +93,7 @@ export type DiscriminatedUnionNode<
     TKey extends string,
     TOptions extends readonly AnySchemaNode[],
 > = SchemaNode<
-    "discriminatedUnion",
+    "$discriminatedUnion",
     UnionStorage<TOptions>,
     UnionJson<TOptions>,
     UnionSeed<TOptions>
@@ -102,7 +102,7 @@ export type DiscriminatedUnionNode<
     readonly options: TOptions;
 };
 export type OptionalNode<TInner extends AnySchemaNode> = SchemaNode<
-    "optional",
+    "$optional",
     InferNodeStorage<TInner> | undefined,
     InferNodeJson<TInner> | undefined,
     InferNodeSeed<TInner> | undefined

@@ -1,7 +1,7 @@
 import { PluvRoom } from "@pluv/client";
 import type { AbstractCrdtDocFactory } from "@pluv/crdt";
-import { loro } from "@pluv/crdt-loro";
-import { yjs } from "@pluv/crdt-yjs";
+import { l } from "@pluv/crdt-loro/schema";
+import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -114,8 +114,8 @@ const nothingNew = (storage: SyncStorage, doc: SyncDoc): string => {
 };
 
 const scenarios = [
-    { name: "yjs", storage: yjs.schema({ content: yjs.yText() }) },
-    { name: "loro", storage: loro.schema({ content: loro.loroText() }) },
+    { name: "yjs", storage: y.schema({ content: y.yText() }) },
+    { name: "loro", storage: l.schema({ content: l.loroText() }) },
 ];
 
 describe.each(scenarios)("PluvRoom storage sync ($name)", ({ storage }) => {

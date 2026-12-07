@@ -17,10 +17,13 @@ const schema = sessions.getTreatySchema();
 Take a treaty like this:
 
 ```ts
+import { json } from "@pluv/crdt/schema";
+import { y } from "@pluv/crdt-yjs/schema";
+
 const t = createTreaty({
     user: z.object({ id: z.string(), name: z.string() }),
     presence: z.object({ selectionId: z.string().nullable() }),
-    storage: yjs.schema({ messages: yjs.yArray(s.string()) }),
+    storage: y.schema({ messages: y.yArray(json.string()) }),
 });
 
 const select = t.procedure.presence

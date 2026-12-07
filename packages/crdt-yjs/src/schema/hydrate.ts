@@ -37,7 +37,7 @@ export const getYjsShare = (doc: YDoc, key: string, kind: string) => {
 export const hydrateValue = (node: AnySchemaNode, json: unknown): unknown => {
     const current = unwrapOptional(node);
 
-    if (current.kind === "union" || current.kind === "discriminatedUnion") {
+    if (current.kind === "$union" || current.kind === "$discriminatedUnion") {
         const option = pickUnionOption(current, json);
 
         if (!option) {
@@ -47,7 +47,7 @@ export const hydrateValue = (node: AnySchemaNode, json: unknown): unknown => {
         return hydrateValue(option, json);
     }
 
-    if (current.kind === "intersection") {
+    if (current.kind === "$intersection") {
         const shape = flattenObjectShape(current);
         return hydrateValue({ ...current, kind: "object", shape } as AnySchemaNode, json);
     }
