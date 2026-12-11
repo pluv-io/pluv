@@ -167,7 +167,7 @@ For treaty storage, `LoadedStorage.generation` is captured when `prepare` starts
 
 ## Built-in wire events (`$…`)
 
-Names starting with `$` are protocol, not app events. They are defined in `createSessionRouter` and `createStorageRouter`, merged into the server router, and handled on the client in `packages/client/src/PluvRoom.ts`. Payload shapes live in `packages/types` (`BaseClientEventRecord`, `BaseIOEventRecord`). App events use your `PluvRouter` on `IORoom` with normal names.
+Names starting with `$` are protocol, not app events. They are defined in `createSessionRouter` and `createStorageRouter`, merged into the server router, and handled on the client in `packages/client/src/PluvRoom.ts`. The client state machine is in [`packages/client/ARCHITECTURE.md`](../client/ARCHITECTURE.md). Payload shapes live in `packages/types` (`BaseClientEventRecord`, `BaseIOEventRecord`). App events use your `PluvRouter` on `IORoom` with normal names. The files that move together for a new `$` event are in [`AGENTS.md`](../../AGENTS.md).
 
 ### Join and registration
 

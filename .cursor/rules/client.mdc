@@ -1,0 +1,17 @@
+---
+description: Maintainer map for @pluv/client connect, sync, and reconnect
+globs: packages/client/**,packages/addon-indexeddb/**
+alwaysApply: false
+---
+
+# Client
+
+Read **`packages/client/ARCHITECTURE.md`** before changing connect, storage sync, reconnect, or treaty invokes.
+
+Remote `$storageUpdated` waits in `StorageSync` until `$storageReceived`. `observeCrdt` sends `$updateStorage` for local edits only. Origins `$initialized` and `$storageUpdated` stay on the client. `disconnect` sets `ConnectionState.Closed`, and reconnect leaves that closed.
+
+The server's view of the same events is `packages/io/ARCHITECTURE.md`. Files that must change with the client are listed in `AGENTS.md`.
+
+## Keep the guide current
+
+If you change connect order, `StorageSync`, origins, or reconnect, update `packages/client/ARCHITECTURE.md` in the same change. Update the sentences in this rule only when one of those invariants is now wrong.

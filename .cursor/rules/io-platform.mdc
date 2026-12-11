@@ -24,3 +24,7 @@ Pending list on the room. **`writeFrames`** = sockets only (hosted delivery). **
 ## Architecture narrative (source of truth)
 
 Read MDX on your checkout: `apps/docs/content/docs/architecture/`. Prefer that over docs.pluv.io when behavior must match the branch you are on.
+
+## Keep the guide current
+
+If you change topologies, handler outcomes, `$storageUpdated` delivery, or the built-in `$` event list, update `packages/io/ARCHITECTURE.md` in the same change. Update the short invariants in this rule only when one of those sentences is now wrong. Cross-package file lists belong in `AGENTS.md`.

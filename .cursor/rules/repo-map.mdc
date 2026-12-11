@@ -1,0 +1,22 @@
+---
+description: Point agents at the repo map, client guide, and test matrix
+alwaysApply: true
+---
+
+# Repo map
+
+Read **`AGENTS.md`** at the repo root before changing packages. It names which package owns what, including `@pluv/platform`, `@pluv/platform-node`, and `@pluv/platform-cloudflare`, and lists the files that move together for a `$` event, treaty procedure, persistence method, platform behavior, or CRDT schema.
+
+- Server rooms, sockets, hosted facets: **`packages/io/ARCHITECTURE.md`**
+- Client connect, sync, reconnect: **`packages/client/ARCHITECTURE.md`**
+- Which tests to run: **`tests/README.md`**
+
+User-facing behavior is the MDX on your checkout under `apps/docs/content/docs/`. Prefer that over docs.pluv.io when behavior must match the branch you are on.
+
+## Keep the map current
+
+Update the long doc in the same change. Leave this rule as a pointer unless one of its sentences is now wrong.
+
+- Add or rename a package: the package table in `AGENTS.md`.
+- Change which files implement a `$` event, treaty procedure, persistence method, platform behavior, or CRDT schema: "Files that move together" in `AGENTS.md`.
+- Add a test suite, server, or e2e cell: `tests/README.md`.
