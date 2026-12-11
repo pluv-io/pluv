@@ -81,9 +81,17 @@ After a clean clone, build packages before linting so type-aware rules can resol
 pnpm build:packages && pnpm lint
 ```
 
+### Maintainer guides
+
+Package ownership, and which files move together, is in [AGENTS.md](AGENTS.md). Which test suite to run is in [tests/README.md](tests/README.md).
+
 ### Server internals
 
 If you work on `packages/io`, platform packages, or the CLI room supervisor, read [packages/io/ARCHITECTURE.md](packages/io/ARCHITECTURE.md). User-facing room behavior is in `apps/docs/content/docs/architecture/`.
+
+### Client internals
+
+If you work on `packages/client`, read [packages/client/ARCHITECTURE.md](packages/client/ARCHITECTURE.md).
 
 ### CLI
 
