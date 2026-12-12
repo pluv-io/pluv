@@ -1,7 +1,9 @@
+import type { StorageHistoryCursor } from "@pluv/io";
 import { AbstractPersistence } from "@pluv/io";
 import type { JsonObject } from "@pluv/types";
 
 export class TestPersistence extends AbstractPersistence {
+    private readonly _histories = new Map<string, StorageHistoryCursor>();
     private readonly _storage = new Map<string, string>();
     private readonly _users = new Map<string, Map<string, JsonObject | null>>();
 
@@ -32,6 +34,10 @@ export class TestPersistence extends AbstractPersistence {
         return Promise.resolve();
     }
 
+    public getStorageHistory(room: string): Promise<StorageHistoryCursor | null> {
+        return Promise.resolve(this._histories.get(room) ?? null);
+    }
+
     public getStorageState(room: string): Promise<string | null> {
         return Promise.resolve(this._storage.get(room) ?? null);
     }
@@ -50,6 +56,12 @@ export class TestPersistence extends AbstractPersistence {
 
     public initialize(): this {
         return this;
+    }
+
+    public setStorageHistory(room: string, cursor: StorageHistoryCursor): Promise<void> {
+        this._histories.set(room, { ...cursor });
+
+        return Promise.resolve();
     }
 
     public setStorageState(room: string, state: string): Promise<void> {

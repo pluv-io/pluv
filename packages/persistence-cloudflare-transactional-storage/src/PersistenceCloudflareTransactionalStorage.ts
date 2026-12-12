@@ -1,7 +1,9 @@
 import { AbstractPersistence } from "@pluv/io";
+import type { StorageHistoryCursor } from "@pluv/io";
 import type { JsonObject } from "@pluv/types";
 import { castNumber, sql } from "./utils";
 
+const SQLITE_HISTORY_TABLE = "__pluv_storage_history";
 const SQLITE_STORAGE_TABLE = "__pluv_storage";
 const SQLITE_USER_TABLE = "__pluv_user";
 
@@ -99,6 +101,42 @@ export class PersistenceCloudflareTransactionalStorage extends AbstractPersisten
             `,
             room,
         );
+    }
+
+    public async getStorageHistory(room: string): Promise<StorageHistoryCursor | null> {
+        if (!this._initialized) return null;
+        if (!this._state) return null;
+
+        await this._initialized;
+
+        const cursor = this._state.storage.sql.exec<{ base_recorded: number; seq: number }>(
+            sql`
+                SELECT seq, base_recorded
+                FROM ${SQLITE_HISTORY_TABLE}
+                WHERE room = ?;
+            `,
+            room,
+        );
+
+        const rows = cursor.toArray();
+        const row = rows[0];
+
+        if (!row) return null;
+
+        if (rows.length !== 1) {
+            throw new Error("Stored storage history query returned more than one row.");
+        }
+
+        const seq = castNumber(row.seq);
+
+        if (!Number.isInteger(seq) || seq < 0) {
+            throw new Error("Stored storage history has an unexpected shape.");
+        }
+
+        return {
+            baseRecorded: castNumber(row.base_recorded) !== 0,
+            seq,
+        };
     }
 
     public async getStorageState(room: string): Promise<string | null> {
@@ -209,6 +247,11 @@ export class PersistenceCloudflareTransactionalStorage extends AbstractPersisten
 
         const initialized = (async () => {
             state.storage.sql.exec(sql`
+                CREATE TABLE IF NOT EXISTS ${SQLITE_HISTORY_TABLE}(
+                    room TEXT PRIMARY KEY,
+                    seq INTEGER NOT NULL,
+                    base_recorded INTEGER NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS ${SQLITE_STORAGE_TABLE}(
                     room TEXT PRIMARY KEY,
                     data TEXT NOT NULL
@@ -228,6 +271,25 @@ export class PersistenceCloudflareTransactionalStorage extends AbstractPersisten
             _initialized: initialized,
             _state: state,
         }) as typeof this;
+    }
+
+    public async setStorageHistory(room: string, cursor: StorageHistoryCursor): Promise<void> {
+        if (!this._initialized) return;
+        if (!this._state) return;
+
+        await this._initialized;
+
+        this._state.storage.sql.exec(
+            sql`
+                INSERT INTO ${SQLITE_HISTORY_TABLE}(room, seq, base_recorded) VALUES (?, ?, ?)
+                ON CONFLICT(room) DO UPDATE SET
+                    seq = excluded.seq,
+                    base_recorded = excluded.base_recorded;
+            `,
+            room,
+            cursor.seq,
+            cursor.baseRecorded ? 1 : 0,
+        );
     }
 
     public async setStorageState(room: string, state: string): Promise<void> {

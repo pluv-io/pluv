@@ -1,4 +1,5 @@
 import { AbstractPersistence } from "@pluv/io";
+import type { StorageHistoryCursor } from "@pluv/io";
 import type { JsonObject } from "@pluv/types";
 import type { Cluster, Redis } from "ioredis";
 import { partitionByLength } from "./utils";
@@ -7,6 +8,35 @@ const DELIMITER = ":::";
 const HASH_TAG = "{PluvPersistenceRedis}";
 
 const GET_USERS_CONCURRENCY = 4;
+
+const isStorageHistory = (value: unknown): value is StorageHistoryCursor => {
+    if (!value || typeof value !== "object") return false;
+
+    const cursor = value as { baseRecorded?: unknown; seq?: unknown };
+
+    return (
+        typeof cursor.seq === "number" &&
+        Number.isInteger(cursor.seq) &&
+        cursor.seq >= 0 &&
+        typeof cursor.baseRecorded === "boolean"
+    );
+};
+
+const readStorageHistory = (data: string): StorageHistoryCursor => {
+    let parsed: unknown;
+
+    try {
+        parsed = JSON.parse(data);
+    } catch (error) {
+        throw new Error("Stored storage history is not valid JSON.", { cause: error });
+    }
+
+    if (!isStorageHistory(parsed)) {
+        throw new Error("Stored storage history has an unexpected shape.");
+    }
+
+    return { baseRecorded: parsed.baseRecorded, seq: parsed.seq };
+};
 
 export type RedisClient = Cluster | Redis;
 
@@ -87,12 +117,32 @@ export class PersistenceRedis extends AbstractPersistence {
             .exec();
     }
 
+    public async getStorageHistory(room: string): Promise<StorageHistoryCursor | null> {
+        if (!this._initialized) return null;
+
+        await this._initialized;
+
+        const data = await this._client.get(this._getRoomHistoryKey(room));
+
+        if (!data) return null;
+
+        return readStorageHistory(data);
+    }
+
     public async getStorageState(room: string): Promise<string | null> {
         if (!this._initialized) return null;
 
         await this._initialized;
 
         return await this._client.get(this._getRoomStorageKey(room));
+    }
+
+    public async setStorageHistory(room: string, cursor: StorageHistoryCursor): Promise<void> {
+        if (!this._initialized) return;
+
+        await this._initialized;
+
+        await this._client.set(this._getRoomHistoryKey(room), JSON.stringify(cursor));
     }
 
     public async setStorageState(room: string, state: string): Promise<void> {
@@ -156,6 +206,10 @@ export class PersistenceRedis extends AbstractPersistence {
 
     private _getClusterKey(key: string): string {
         return `${HASH_TAG}${key}`;
+    }
+
+    private _getRoomHistoryKey(room: string): string {
+        return this._getClusterKey(`room_storage_history${DELIMITER}${room}`);
     }
 
     private _getRoomStorageKey(room: string): string {
