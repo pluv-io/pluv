@@ -63,7 +63,7 @@
         "@types/node": "^26.6.11",
         "@types/react": "^19.3.3",
         "tsdown": "^0.23.8",
-        "typescript": "7.1.0-beta",
+        "typescript": "7.1.0-dev.20261202.1",
         "vitest": "^5.1.2"
     },
     "exports": {
