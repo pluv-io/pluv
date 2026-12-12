@@ -148,7 +148,7 @@ await room.server.presence.select({ id: "item-1" });
 await room.server.storage.addMessage({ text: "hello" });
 ```
 
-Other clients apply the broadcast. They do not run the procedure. `onStorageEdits` still includes the caller's user, the operator when the caller is an operator, and the procedure name.
+Other clients apply the broadcast. They do not run the procedure. The `onStorageEdits` edit for a storage call still includes the caller's user, the operator when the caller is an operator, and the procedure name.
 
 ## Proxies
 

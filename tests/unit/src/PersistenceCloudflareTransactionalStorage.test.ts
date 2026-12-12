@@ -27,4 +27,33 @@ describe("PersistenceCloudflareTransactionalStorage", () => {
 
         await expect(revived.getStorageState(ROOM_ID)).resolves.toBe(LATEST_SNAPSHOT);
     });
+
+    it("keeps the history cursor across a new initialize with the same Durable Object state", async () => {
+        const state = createMockDurableObjectState();
+        const cursor = { baseRecorded: true, seq: 4 };
+
+        await new PersistenceCloudflareTransactionalStorage()
+            .initialize({ state })
+            .setStorageHistory(ROOM_ID, cursor);
+
+        const revived = new PersistenceCloudflareTransactionalStorage().initialize({ state });
+
+        await expect(revived.getStorageHistory(ROOM_ID)).resolves.toEqual(cursor);
+    });
+
+    it("treats a missing history row as no cursor", async () => {
+        const persistence = new PersistenceCloudflareTransactionalStorage().initialize({
+            state: createMockDurableObjectState(),
+        });
+
+        await expect(persistence.getStorageHistory(ROOM_ID)).resolves.toBeNull();
+    });
+
+    it("fails a history read when the query fails", async () => {
+        const persistence = new PersistenceCloudflareTransactionalStorage().initialize({
+            state: createMockDurableObjectState({ failHistoryRead: true }),
+        });
+
+        await expect(persistence.getStorageHistory(ROOM_ID)).rejects.toThrow("history sql failed");
+    });
 });

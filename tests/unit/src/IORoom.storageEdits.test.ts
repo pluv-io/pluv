@@ -1,4 +1,4 @@
-import { manageSessions } from "@pluv/io";
+import { manageSessions, type StorageHistoryCursor } from "@pluv/io";
 import { json } from "@pluv/crdt/schema";
 import { y } from "@pluv/crdt-yjs/schema";
 import { createTreaty } from "@pluv/treaty";
@@ -8,8 +8,9 @@ import {
     encodeStateAsUpdate,
     encodeStateVector,
     mergeUpdates,
+    parseUpdateMeta,
 } from "yjs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
     createAuthorizedIO,
@@ -42,10 +43,28 @@ const addMessage = t.procedure.storage
 const treaty = t.router({ addMessage });
 
 type Edit = {
-    operator: { id: string } | null;
-    procedure: string | null;
+    kind: "base" | "edit";
+    operator?: { id: string } | null;
+    procedure?: string | null;
+    seq: number;
+    stateVector?: string;
     update: string;
-    user: { id: string } | null;
+    user?: { id: string } | null;
+    version?: readonly (readonly [string, number])[];
+};
+
+const endClocks = (update: string): (readonly [string, number])[] =>
+    [...parseUpdateMeta(Buffer.from(update, "base64")).to.entries()]
+        .map(([id, clock]) => [String(id), clock] as const)
+        .toSorted((left, right) => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0));
+
+const savedDocument = (): string => {
+    const doc = storage.getInitialized({ messages: ["saved"] });
+    const update = doc.getEncodedState();
+
+    doc.destroy();
+
+    return update;
 };
 
 const messagesFrom = (updates: readonly string[]): string[] => {
@@ -345,6 +364,8 @@ describe("IORoom storage edits", () => {
         expect(updates).toContain(first);
         expect(updates).toContain(third);
         expect(updates).not.toContain(second);
+        expect(batches.flat().map((change) => change.kind)).toEqual(["edit", "edit"]);
+        expect(batches.flat().map((change) => change.seq)).toEqual([1, 2]);
     });
 
     it("reports a storage update that is not readable", async () => {
@@ -408,6 +429,8 @@ describe("IORoom storage edits", () => {
         expect(changes).toHaveLength(2);
         expect(changes[0]?.update).toBe(update);
         expect(changes[1]?.update).toBe(update);
+        expect(changes.map((change) => change.kind)).toEqual(["edit", "edit"]);
+        expect(changes.map((change) => change.seq)).toEqual([1, 2]);
         expect(messagesFrom(changes.map((change) => change.update))).toEqual(["once"]);
     });
 
@@ -595,5 +618,606 @@ describe("IORoom storage edits", () => {
         await waitForStorageSnapshot();
 
         expect(messagesFrom(batches.flat().map((change) => change.update))).toEqual(["first"]);
+    });
+
+    it("emits one base for a non-empty load and continues seq after a wake", async () => {
+        const batches: Edit[][] = [];
+        const saved = savedDocument();
+        const persistence = new TestPersistence();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => saved,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const first = manageSessions(server.createRoom("storage-edits-base"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(first, socket, { io });
+
+        const base = batches[0]?.[0];
+        const loaded = new YDoc();
+
+        applyUpdate(loaded, Buffer.from(base?.update ?? "", "base64"));
+
+        expect(batches).toHaveLength(1);
+        expect(base?.kind).toBe("base");
+        expect(base?.seq).toBe(1);
+        expect(messagesFrom([base?.update ?? ""])).toEqual(["saved"]);
+        expect(Buffer.from(base?.stateVector ?? "", "base64")).toEqual(
+            Buffer.from(encodeStateVector(loaded)),
+        );
+        loaded.destroy();
+
+        await first.evictAll();
+
+        const second = manageSessions(server.createRoom("storage-edits-base"));
+        const next = new TestSocket("session-2");
+
+        await registerAuthorized(second, next, { io });
+
+        expect(batches).toHaveLength(1);
+
+        await initialize(second, next);
+        await second.__experimental_storage({ senderId: next.id }).addMessage({ text: "later" });
+        await waitForStorageSnapshot();
+
+        const edit = batches[1]?.[0];
+
+        expect(batches).toHaveLength(2);
+        expect(edit?.kind).toBe("edit");
+        expect(edit?.seq).toBe(2);
+        expect(edit?.procedure).toBe("addMessage");
+        expect(edit?.user).toEqual({ id: "session-2" });
+        expect(edit?.operator).toBeNull();
+    });
+
+    it("does not admit edits when the opening base fails to record", async () => {
+        const batches: Edit[][] = [];
+        const saved = savedDocument();
+        const persistence = new (class extends TestPersistence {
+            public failBase = true;
+
+            public override setStorageHistory(
+                room: string,
+                cursor: StorageHistoryCursor,
+            ): Promise<void> {
+                if (this.failBase && cursor.baseRecorded) {
+                    return Promise.reject(new Error("base history failed"));
+                }
+
+                return super.setStorageHistory(room, cursor);
+            }
+        })();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => saved,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const roomId = "storage-edits-base-retry";
+        const first = manageSessions(server.createRoom(roomId));
+
+        await expect(
+            registerAuthorized(first, new TestSocket("session-1"), { io }),
+        ).rejects.toThrow("base history failed");
+        expect(batches.length).toBeGreaterThan(0);
+        expect(
+            batches.flat().every((change) => change.kind === "base" && change.seq === 1),
+        ).toBe(true);
+        await expect(persistence.getStorageHistory(roomId)).resolves.toBeNull();
+
+        persistence.failBase = false;
+
+        const delivered = batches.length;
+        const second = manageSessions(server.createRoom(roomId));
+        const next = new TestSocket("session-2");
+
+        await registerAuthorized(second, next, { io });
+
+        expect(batches).toHaveLength(delivered + 1);
+        expect(batches[delivered]?.[0]?.kind).toBe("base");
+        expect(batches[delivered]?.[0]?.seq).toBe(1);
+
+        await initialize(second, next);
+        await second.__experimental_storage({ senderId: next.id }).addMessage({ text: "later" });
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(changes.at(-1)?.kind).toBe("edit");
+        expect(changes.at(-1)?.seq).toBe(2);
+        expect(
+            changes.slice(0, -1).every((change) => change.kind === "base" && change.seq === 1),
+        ).toBe(true);
+    });
+
+    it("retries a failed open when the same room registers again", async () => {
+        const batches: Edit[][] = [];
+        const saved = savedDocument();
+        const persistence = new (class extends TestPersistence {
+            public failBase = true;
+
+            public override setStorageHistory(
+                room: string,
+                cursor: StorageHistoryCursor,
+            ): Promise<void> {
+                if (this.failBase && cursor.baseRecorded) {
+                    return Promise.reject(new Error("base history failed"));
+                }
+
+                return super.setStorageHistory(room, cursor);
+            }
+        })();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => saved,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const roomId = "storage-edits-base-same-room";
+        const room = manageSessions(server.createRoom(roomId));
+
+        await expect(
+            registerAuthorized(room, new TestSocket("session-1"), { io }),
+        ).rejects.toThrow("base history failed");
+        expect(batches.length).toBeGreaterThan(0);
+        expect(
+            batches.flat().every((change) => change.kind === "base" && change.seq === 1),
+        ).toBe(true);
+        await expect(persistence.getStorageHistory(roomId)).resolves.toBeNull();
+
+        persistence.failBase = false;
+
+        const delivered = batches.length;
+        const next = new TestSocket("session-2");
+
+        await registerAuthorized(room, next, { io });
+
+        expect(batches).toHaveLength(delivered + 1);
+        expect(batches[delivered]?.[0]?.kind).toBe("base");
+        expect(batches[delivered]?.[0]?.seq).toBe(1);
+
+        await initialize(room, next);
+        await room.__experimental_storage({ senderId: next.id }).addMessage({ text: "later" });
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(changes.at(-1)?.kind).toBe("edit");
+        expect(changes.at(-1)?.seq).toBe(2);
+        expect(
+            changes.slice(0, -1).every((change) => change.kind === "base" && change.seq === 1),
+        ).toBe(true);
+    });
+
+    it("does not send the base again when its history write lands and then rejects", async () => {
+        const batches: Edit[][] = [];
+        const saved = savedDocument();
+        const persistence = new (class extends TestPersistence {
+            public failLandedBase = true;
+
+            public override async setStorageHistory(
+                room: string,
+                cursor: StorageHistoryCursor,
+            ): Promise<void> {
+                await super.setStorageHistory(room, cursor);
+
+                if (this.failLandedBase && cursor.baseRecorded && cursor.seq === 1) {
+                    throw new Error("base history landed");
+                }
+            }
+        })();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => saved,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const roomId = "storage-edits-base-landed";
+        const room = manageSessions(server.createRoom(roomId));
+
+        try {
+            await registerAuthorized(room, new TestSocket("session-1"), { io });
+        } catch (error) {
+            expect(error).toBeInstanceOf(Error);
+            expect((error as Error).message).toBe("base history landed");
+        }
+
+        expect(batches.map((batch) => batch.map((change) => change.kind))).toEqual([["base"]]);
+        expect(batches[0]?.[0]?.seq).toBe(1);
+        await expect(persistence.getStorageHistory(roomId)).resolves.toEqual({
+            baseRecorded: true,
+            seq: 1,
+        });
+
+        persistence.failLandedBase = false;
+
+        const next = new TestSocket("session-2");
+
+        await registerAuthorized(room, next, { io });
+
+        expect(batches).toHaveLength(1);
+
+        await initialize(room, next);
+        await room.__experimental_storage({ senderId: next.id }).addMessage({ text: "later" });
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(changes.map((change) => change.kind)).toEqual(["base", "edit"]);
+        expect(changes.map((change) => change.seq)).toEqual([1, 2]);
+    });
+
+    it("retries the opening base when its listener throws", async () => {
+        const batches: Edit[][] = [];
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const saved = savedDocument();
+        let fail = true;
+        const persistence = new TestPersistence();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => saved,
+            onStorageEdits: (event) => {
+                if (fail && event.changes.some((change) => change.kind === "base")) {
+                    throw new Error("base listener failed");
+                }
+
+                batches.push([...event.changes]);
+            },
+        });
+        const roomId = "storage-edits-base-throw";
+        const room = manageSessions(server.createRoom(roomId));
+
+        await expect(
+            registerAuthorized(room, new TestSocket("session-1"), { io }),
+        ).rejects.toThrow("base listener failed");
+        expect(batches).toEqual([]);
+        await expect(persistence.getStorageHistory(roomId)).resolves.toBeNull();
+
+        fail = false;
+
+        const next = new TestSocket("session-2");
+
+        await registerAuthorized(room, next, { io });
+
+        expect(batches.map((batch) => batch.map((change) => change.kind))).toEqual([["base"]]);
+        expect(batches[0]?.[0]?.seq).toBe(1);
+
+        await initialize(room, next);
+        await room.__experimental_storage({ senderId: next.id }).addMessage({ text: "later" });
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(changes.map((change) => change.kind)).toEqual(["base", "edit"]);
+        expect(changes.map((change) => change.seq)).toEqual([1, 2]);
+        errors.mockRestore();
+    });
+
+    it("accepts a client seed after a failed open loads nothing the next time", async () => {
+        const batches: Edit[][] = [];
+        const seed = incremental((doc) => {
+            doc.getArray("messages").push(["seed"]);
+        });
+        let initial: string | null = savedDocument();
+        const persistence = new (class extends TestPersistence {
+            public failBase = true;
+
+            public override setStorageHistory(
+                room: string,
+                cursor: StorageHistoryCursor,
+            ): Promise<void> {
+                if (this.failBase && cursor.baseRecorded) {
+                    return Promise.reject(new Error("base history failed"));
+                }
+
+                return super.setStorageHistory(room, cursor);
+            }
+        })();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => initial,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const roomId = "storage-edits-reseed";
+        const room = manageSessions(server.createRoom(roomId));
+
+        await expect(
+            registerAuthorized(room, new TestSocket("session-1"), { io }),
+        ).rejects.toThrow("base history failed");
+        await expect(persistence.getStorageHistory(roomId)).resolves.toBeNull();
+
+        initial = null;
+        persistence.failBase = false;
+
+        const next = new TestSocket("session-2");
+
+        await registerAuthorized(room, next, { io });
+        await initialize(room, next, seed);
+        await waitForStorageSnapshot();
+
+        const edits = batches.flat().filter((change) => change.kind === "edit");
+
+        expect(edits.map((change) => change.seq)).toEqual([1]);
+        expect(edits.map((change) => change.procedure)).toEqual([null]);
+        expect(messagesFrom(edits.map((change) => change.update))).toEqual(["seed"]);
+    });
+
+    it("does not emit a base for an empty load, and a client seed is an edit", async () => {
+        const batches: Edit[][] = [];
+        const seed = incremental((doc) => {
+            doc.getArray("messages").push(["seed"]);
+        });
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-empty"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+
+        expect(batches).toEqual([]);
+
+        await initialize(room, socket, seed);
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(changes.map((change) => change.kind)).toEqual(["edit"]);
+        expect(changes.map((change) => change.seq)).toEqual([1]);
+        expect(changes.map((change) => change.procedure)).toEqual([null]);
+        expect(changes.map((change) => change.user)).toEqual([{ id: "session-1" }]);
+        expect(messagesFrom(changes.map((change) => change.update))).toEqual(["seed"]);
+    });
+
+    it("does not emit a base on wake after an empty room was seeded", async () => {
+        const batches: Edit[][] = [];
+        const seed = incremental((doc) => {
+            doc.getArray("messages").push(["seed"]);
+        });
+        const persistence = new (class extends TestPersistence {
+            public override deleteStorageState(): Promise<void> {
+                return Promise.resolve();
+            }
+        })();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const roomId = "storage-edits-empty-wake";
+        const first = manageSessions(server.createRoom(roomId));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(first, socket, { io });
+        await initialize(first, socket, seed);
+        await waitForStorageSnapshot();
+
+        expect(batches.flat().map((change) => change.kind)).toEqual(["edit"]);
+        expect(batches.flat().map((change) => change.seq)).toEqual([1]);
+        await expect(persistence.getStorageHistory(roomId)).resolves.toEqual({
+            baseRecorded: false,
+            seq: 1,
+        });
+
+        await first.evictAll();
+
+        const second = manageSessions(server.createRoom(roomId));
+        const next = new TestSocket("session-2");
+
+        await registerAuthorized(second, next, { io });
+
+        expect(batches.flat().map((change) => change.kind)).toEqual(["edit"]);
+
+        await initialize(second, next);
+        await second.__experimental_storage({ senderId: next.id }).addMessage({ text: "later" });
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(changes.map((change) => change.kind)).toEqual(["edit", "edit"]);
+        expect(changes.map((change) => change.seq)).toEqual([1, 2]);
+        expect(messagesFrom(changes.map((change) => change.update))).toEqual(["seed", "later"]);
+    });
+
+    it("emits a base when the first stored document arrives with no edits yet", async () => {
+        const batches: Edit[][] = [];
+        let initial: string | null = null;
+        const persistence = new TestPersistence();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => initial,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const roomId = "storage-edits-empty-then-stored";
+        const first = manageSessions(server.createRoom(roomId));
+
+        await registerAuthorized(first, new TestSocket("session-1"), { io });
+
+        expect(batches).toEqual([]);
+        await expect(persistence.getStorageHistory(roomId)).resolves.toBeNull();
+
+        await first.evictAll();
+
+        initial = savedDocument();
+
+        const second = manageSessions(server.createRoom(roomId));
+
+        await registerAuthorized(second, new TestSocket("session-2"), { io });
+
+        expect(batches.flat().map((change) => change.kind)).toEqual(["base"]);
+        expect(batches.flat().map((change) => change.seq)).toEqual([1]);
+        expect(messagesFrom([batches[0]?.[0]?.update ?? ""])).toEqual(["saved"]);
+    });
+
+    it("stamps an admitted edit with its end clocks", async () => {
+        const batches: Edit[][] = [];
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-clocks"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "hello" });
+        await waitForStorageSnapshot();
+
+        const change = batches.flat()[0];
+
+        expect(change?.kind).toBe("edit");
+        expect(change?.seq).toBe(1);
+        expect(change?.procedure).toBe("addMessage");
+        expect(change?.user).toEqual({ id: "session-1" });
+        expect(change?.operator).toBeNull();
+        expect(change?.version).toEqual(endClocks(change?.update ?? ""));
+    });
+
+    it("does not resend a batch when the listener throws, and the next edit has a higher seq", async () => {
+        const batches: Edit[][] = [];
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        let dropped = "";
+        let thrown = false;
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                if (!thrown) {
+                    thrown = true;
+                    dropped = event.changes[0]?.update ?? "";
+                    throw new Error("listener failed");
+                }
+
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-throw"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "first" });
+        await waitForStorageSnapshot();
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "second" });
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(thrown).toBe(true);
+        expect(changes).toHaveLength(1);
+        expect(changes[0]?.kind).toBe("edit");
+        expect(changes[0]?.seq).toBe(2);
+        expect(changes[0]?.procedure).toBe("addMessage");
+        expect(messagesFrom([dropped, changes[0]?.update ?? ""])).toEqual(["first", "second"]);
+        errors.mockRestore();
+    });
+
+    it("retries the same seqs when the history write fails", async () => {
+        const batches: Edit[][] = [];
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const persistence = new (class extends TestPersistence {
+            public readonly cursors: StorageHistoryCursor[] = [];
+            public failWrites = true;
+
+            public override setStorageHistory(
+                room: string,
+                cursor: StorageHistoryCursor,
+            ): Promise<void> {
+                this.cursors.push({ ...cursor });
+
+                const write = super.setStorageHistory(room, cursor);
+
+                if (!this.failWrites) return write;
+
+                return write.then(() => {
+                    throw new Error("history write failed");
+                });
+            }
+        })();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-history-write"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "first" });
+        await waitForStorageSnapshot();
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "second" });
+        await waitForStorageSnapshot();
+
+        expect(batches).toEqual([]);
+        expect(persistence.cursors.length).toBeGreaterThan(0);
+        expect(
+            persistence.cursors.every(
+                (cursor, index) => index === 0 || cursor.seq >= persistence.cursors[index - 1]!.seq,
+            ),
+        ).toBe(true);
+
+        persistence.failWrites = false;
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(changes.map((change) => change.seq)).toEqual([1, 2]);
+        expect(changes.map((change) => change.kind)).toEqual(["edit", "edit"]);
+        expect(messagesFrom(changes.map((change) => change.update))).toEqual(["first", "second"]);
+        expect(
+            persistence.cursors.every(
+                (cursor, index) => index === 0 || cursor.seq >= persistence.cursors[index - 1]!.seq,
+            ),
+        ).toBe(true);
+        errors.mockRestore();
     });
 });

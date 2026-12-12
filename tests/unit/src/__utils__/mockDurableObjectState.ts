@@ -1,6 +1,14 @@
+type SqlRow = {
+    base_recorded?: number;
+    count?: number;
+    data?: string;
+    room?: string;
+    seq?: number;
+};
+
 interface SqlResult {
-    one(): { count?: number; data?: string; room?: string };
-    toArray(): { count?: number }[];
+    one(): SqlRow;
+    toArray(): SqlRow[];
 }
 
 const emptyResult = (): SqlResult => ({
@@ -14,7 +22,8 @@ const emptyResult = (): SqlResult => ({
  * Minimal Durable Object SQL/storage stand-in for `PersistenceCloudflareTransactionalStorage`.
  * Shared across `platform()` calls the way isolate hibernation reuses DO storage.
  */
-export const createMockDurableObjectState = (): any => {
+export const createMockDurableObjectState = (options?: { failHistoryRead?: boolean }): any => {
+    const histories = new Map<string, { base_recorded: number; seq: number }>();
     const storage = new Map<string, string>();
 
     const exec = (query: string, ...binds: unknown[]): SqlResult => {
@@ -26,6 +35,28 @@ export const createMockDurableObjectState = (): any => {
             return {
                 one: () => ({ count: storage.has(room) ? 1 : 0 }),
                 toArray: () => [{ count: storage.has(room) ? 1 : 0 }],
+            };
+        }
+
+        if (query.includes("__pluv_storage_history")) {
+            if (options?.failHistoryRead && query.includes("SELECT")) {
+                throw new Error("history sql failed");
+            }
+
+            if (query.includes("INSERT INTO")) {
+                histories.set(String(binds[0]), {
+                    base_recorded: Number(binds[2]),
+                    seq: Number(binds[1]),
+                });
+            }
+
+            const row = histories.get(String(binds[0]));
+
+            if (!row) return emptyResult();
+
+            return {
+                one: () => row,
+                toArray: () => [row],
             };
         }
 

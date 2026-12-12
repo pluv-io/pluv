@@ -1,12 +1,14 @@
 import { manageSessions } from "@pluv/io";
 import { l } from "@pluv/crdt-loro/schema";
 import { createTreaty } from "@pluv/treaty";
-import { LoroDoc } from "loro-crdt";
-import { describe, expect, it } from "vitest";
+import { decodeImportBlobMeta, LoroDoc } from "loro-crdt";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
     createAuthorizedIO,
     registerAuthorized,
+    TestPersistence,
+    TestPlatform,
     TestSocket,
     testAuthorizeUser,
     waitForStorageSnapshot,
@@ -31,9 +33,36 @@ const deleteCharacter = t.procedure.storage
 const treaty = t.router({ deleteCharacter });
 
 type Edit = {
-    procedure: string | null;
+    kind: "base" | "edit";
+    operator?: { id: string } | null;
+    procedure?: string | null;
+    seq: number;
+    stateVector?: string;
     update: string;
-    user: { id: string } | null;
+    user?: { id: string } | null;
+    version?: readonly (readonly [string, number])[];
+};
+
+const endClocks = (update: string): (readonly [string, number])[] => {
+    const meta = decodeImportBlobMeta(Buffer.from(update, "base64"), false);
+
+    try {
+        return [...meta.partialEndVersionVector.toJSON()]
+            .map(([id, clock]) => [id, clock] as const)
+            .toSorted((left, right) => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0));
+    } finally {
+        meta.partialStartVersionVector.free();
+        meta.partialEndVersionVector.free();
+    }
+};
+
+const savedDocument = (): string => {
+    const doc = storage.getInitialized({ content: "saved" });
+    const update = doc.getEncodedState();
+
+    doc.destroy();
+
+    return update;
 };
 
 const textFrom = (updates: readonly string[]): string => {
@@ -167,5 +196,155 @@ describe("IORoom storage edits for Loro", () => {
 
         expect(changes.map((change) => change.procedure)).toEqual(["addMessage", null]);
         expect(textFrom(changes.map((change) => change.update))).toBe("first second");
+    });
+
+    it("emits one base for a non-empty load and continues seq after a wake", async () => {
+        const batches: Edit[][] = [];
+        const saved = savedDocument();
+        const persistence = new TestPersistence();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => saved,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const first = manageSessions(server.createRoom("storage-edits-loro-base"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(first, socket, { io });
+
+        const base = batches[0]?.[0];
+        const loaded = new LoroDoc();
+
+        loaded.import(Buffer.from(base?.update ?? "", "base64"));
+
+        const version = loaded.oplogVersion();
+
+        expect(batches).toHaveLength(1);
+        expect(base?.kind).toBe("base");
+        expect(base?.seq).toBe(1);
+        expect(textFrom([base?.update ?? ""])).toBe("saved");
+        expect(Buffer.from(base?.stateVector ?? "", "base64")).toEqual(
+            Buffer.from(version.encode()),
+        );
+        version.free();
+        loaded.free();
+
+        await first.evictAll();
+
+        const second = manageSessions(server.createRoom("storage-edits-loro-base"));
+        const next = new TestSocket("session-2");
+
+        await registerAuthorized(second, next, { io });
+
+        expect(batches).toHaveLength(1);
+
+        await initialize(second, next);
+        await second.__experimental_storage({ senderId: next.id }).deleteCharacter({});
+        await waitForStorageSnapshot();
+
+        const edit = batches[1]?.[0];
+
+        expect(edit?.kind).toBe("edit");
+        expect(edit?.seq).toBe(2);
+        expect(edit?.procedure).toBe("deleteCharacter");
+        expect(edit?.user).toEqual({ id: "session-2" });
+        expect(textFrom([saved, edit?.update ?? ""])).toBe("aved");
+    });
+
+    it("does not emit a base for an empty load, and a client seed is an edit", async () => {
+        const batches: Edit[][] = [];
+        const seed = incremental((doc) => {
+            doc.getText("content").insert(0, "seed");
+        });
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-loro-empty"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+
+        expect(batches).toEqual([]);
+
+        await initialize(room, socket, seed);
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(changes.map((change) => change.kind)).toEqual(["edit"]);
+        expect(changes.map((change) => change.seq)).toEqual([1]);
+        expect(changes.map((change) => change.user)).toEqual([{ id: "session-1" }]);
+        expect(textFrom(changes.map((change) => change.update))).toBe("seed");
+    });
+
+    it("stamps an admitted edit with its end clocks", async () => {
+        const batches: Edit[][] = [];
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-loro-clocks"));
+        const socket = new TestSocket("session-1");
+        const seed = incremental((doc) => {
+            doc.getText("content").insert(0, "hi");
+        });
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket, seed);
+        await room.__experimental_storage({ senderId: socket.id }).deleteCharacter({});
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.procedure === "deleteCharacter");
+
+        expect(edit?.kind).toBe("edit");
+        expect(edit?.version).toEqual(endClocks(edit?.update ?? ""));
+    });
+
+    it("does not resend a batch when the listener throws, and the next edit has a higher seq", async () => {
+        const batches: Edit[][] = [];
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const { first, second } = pair();
+        let thrown = false;
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                if (!thrown) {
+                    thrown = true;
+                    throw new Error("listener failed");
+                }
+
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-loro-throw"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await send(room, socket, "$updateStorage", { origin: null, update: first });
+        await waitForStorageSnapshot();
+        await send(room, socket, "$updateStorage", { origin: null, update: second });
+        await waitForStorageSnapshot();
+
+        const changes = batches.flat();
+
+        expect(changes).toHaveLength(1);
+        expect(changes[0]?.kind).toBe("edit");
+        expect(changes[0]?.seq).toBe(2);
+        expect(textFrom([first, changes[0]?.update ?? ""])).toBe("first second");
+        errors.mockRestore();
     });
 });
