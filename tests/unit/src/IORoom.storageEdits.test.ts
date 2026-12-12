@@ -710,9 +710,9 @@ describe("IORoom storage edits", () => {
             registerAuthorized(first, new TestSocket("session-1"), { io }),
         ).rejects.toThrow("base history failed");
         expect(batches.length).toBeGreaterThan(0);
-        expect(
-            batches.flat().every((change) => change.kind === "base" && change.seq === 1),
-        ).toBe(true);
+        expect(batches.flat().every((change) => change.kind === "base" && change.seq === 1)).toBe(
+            true,
+        );
         await expect(persistence.getStorageHistory(roomId)).resolves.toBeNull();
 
         persistence.failBase = false;
@@ -770,13 +770,13 @@ describe("IORoom storage edits", () => {
         const roomId = "storage-edits-base-same-room";
         const room = manageSessions(server.createRoom(roomId));
 
-        await expect(
-            registerAuthorized(room, new TestSocket("session-1"), { io }),
-        ).rejects.toThrow("base history failed");
+        await expect(registerAuthorized(room, new TestSocket("session-1"), { io })).rejects.toThrow(
+            "base history failed",
+        );
         expect(batches.length).toBeGreaterThan(0);
-        expect(
-            batches.flat().every((change) => change.kind === "base" && change.seq === 1),
-        ).toBe(true);
+        expect(batches.flat().every((change) => change.kind === "base" && change.seq === 1)).toBe(
+            true,
+        );
         await expect(persistence.getStorageHistory(roomId)).resolves.toBeNull();
 
         persistence.failBase = false;
@@ -888,9 +888,9 @@ describe("IORoom storage edits", () => {
         const roomId = "storage-edits-base-throw";
         const room = manageSessions(server.createRoom(roomId));
 
-        await expect(
-            registerAuthorized(room, new TestSocket("session-1"), { io }),
-        ).rejects.toThrow("base listener failed");
+        await expect(registerAuthorized(room, new TestSocket("session-1"), { io })).rejects.toThrow(
+            "base listener failed",
+        );
         expect(batches).toEqual([]);
         await expect(persistence.getStorageHistory(roomId)).resolves.toBeNull();
 
@@ -947,9 +947,9 @@ describe("IORoom storage edits", () => {
         const roomId = "storage-edits-reseed";
         const room = manageSessions(server.createRoom(roomId));
 
-        await expect(
-            registerAuthorized(room, new TestSocket("session-1"), { io }),
-        ).rejects.toThrow("base history failed");
+        await expect(registerAuthorized(room, new TestSocket("session-1"), { io })).rejects.toThrow(
+            "base history failed",
+        );
         await expect(persistence.getStorageHistory(roomId)).resolves.toBeNull();
 
         initial = null;
