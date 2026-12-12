@@ -184,15 +184,22 @@ export type BasePluvIOListeners<T extends IODefs = IODefs> = {
     onRoomMessage: (event: IORoomMessageEvent<T>) => void;
     onStorageDestroyed: (event: IORoomListenerEvent<T>) => void;
     /**
-     * Document changes, about once a second. This is not every update in the
-     * document. Use the snapshot for the full document, and handle gaps yourself.
+     * Document changes, about once a second, and an opening base when a
+     * non-empty document is loaded. This is not every update in the document.
+     * Use the snapshot for the full document, and handle gaps yourself.
      *
-     * Storage already saved when the room opens is not reported. An update that
-     * arrives before the changes it depends on is reported only after those
-     * changes arrive. The part that already applied is saved with the room, and
-     * if the room closes first it never appears here. Updates past the document
-     * size limit can land in the document and still be left out. If this
-     * listener throws, that batch is not sent again.
+     * The opening base is the encoded document and its state vector. It is
+     * reported while the room is starting, before register and storage calls
+     * proceed. Do not wait on this room from that callback. A later wake does
+     * not report it again. The same `seq` may arrive more than once, and it is
+     * not reused for a different change. An update that arrives before the
+     * changes it depends on is reported only after those changes arrive. The
+     * part that already applied is saved with the room, and if the room closes
+     * first it never appears here. Updates past the document size limit can
+     * land in the document and still be left out. If the opening base's
+     * listener throws, that `seq` is sent again and register does not finish.
+     * If an edit's listener throws, that `seq` is not sent again, and the
+     * next edit takes the next `seq`.
      */
     onStorageEdits: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
     onStorageSnapshot: (event: IOStorageSnapshotEvent<T>) => MaybePromise<void>;
@@ -229,17 +236,48 @@ export type IORoomMessageEvent<T extends IODefs = IODefs> = {
     user?: InferTreatyUser<T["treaty"]>;
 };
 
+/** Last `seq` assigned for a room, and whether its opening base was recorded. */
+export type StorageHistoryCursor = {
+    seq: number;
+    baseRecorded: boolean;
+};
+
 /**
- * `user` and `operator` come from the session. `$updateStorage` supplies
- * `procedure` from the sender. `_commitLoadedStorage` names the procedure
- * the server ran. A write that was never reserved has all three null.
+ * An admitted edit before its history `seq` is assigned. `version` is the end
+ * clocks from `readUpdateVersion`.
  */
-export type IOStorageEdit<T extends IODefs = IODefs> = {
+export type IOStorageEditDraft<T extends IODefs = IODefs> = {
     update: string;
+    version: readonly (readonly [string, number])[];
     user: InferTreatyUser<T["treaty"]> | null;
     operator: OperatorUser | null;
     procedure: string | null;
 };
+
+/**
+ * The encoded document loaded for the room, and the state vector of that
+ * document. Emitted once. A later wake does not emit it again.
+ */
+export type IOStorageBase = {
+    kind: "base";
+    seq: number;
+    update: string;
+    stateVector: string;
+};
+
+/**
+ * `user` and `operator` come from the session. `$updateStorage` supplies
+ * `procedure` from the sender. `_commitLoadedStorage` names the procedure
+ * the server ran. A write that was never reserved has all three null.
+ * `version` is the end clocks of `update`.
+ */
+export type IOStorageEditEntry<T extends IODefs = IODefs> = IOStorageEditDraft<T> & {
+    kind: "edit";
+    seq: number;
+};
+
+/** One record in `onStorageEdits`. A `base` is the loaded document. An `edit` is a later change. */
+export type IOStorageEdit<T extends IODefs = IODefs> = IOStorageBase | IOStorageEditEntry<T>;
 
 export type IOStorageEditsEvent<T extends IODefs = IODefs> = {
     changes: readonly IOStorageEdit<T>[];

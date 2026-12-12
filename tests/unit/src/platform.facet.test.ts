@@ -77,11 +77,15 @@ const host = (options?: {
     lastPings?: Map<TestSocket, number>;
     maxConnections?: number;
     onStorageEdits?: (event: {
-        changes: readonly {
-            procedure: string | null;
-            update: string;
-            user: { id: string } | null;
-        }[];
+        changes: readonly (
+            | { kind: "base"; update: string }
+            | {
+                  kind: "edit";
+                  procedure: string | null;
+                  update: string;
+                  user: { id: string } | null;
+              }
+        )[];
     }) => void;
     onStorageSnapshot?: (encodedState: string) => void;
     persistence?: TestPersistence;
@@ -1600,10 +1604,11 @@ describe("@pluv/platform", () => {
         const hosted = host({
             onStorageEdits: (event) => {
                 batches.push(
-                    event.changes.map((change) => ({
-                        procedure: change.procedure,
-                        user: change.user,
-                    })),
+                    event.changes.flatMap((change) =>
+                        change.kind === "edit"
+                            ? [{ procedure: change.procedure, user: change.user }]
+                            : [],
+                    ),
                 );
             },
         });

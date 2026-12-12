@@ -1170,11 +1170,17 @@ describe("IORoom server treaty wire invoke", () => {
             onGetOperator: () => ({ id: "owner:staff-1" }),
             onStorageEdits: (event) => {
                 batches.push(
-                    event.changes.map((change) => ({
-                        operator: change.operator,
-                        procedure: change.procedure,
-                        user: change.user,
-                    })),
+                    event.changes.flatMap((change) =>
+                        change.kind === "edit"
+                            ? [
+                                  {
+                                      operator: change.operator,
+                                      procedure: change.procedure,
+                                      user: change.user,
+                                  },
+                              ]
+                            : [],
+                    ),
                 );
             },
         });

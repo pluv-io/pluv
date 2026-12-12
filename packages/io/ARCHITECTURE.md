@@ -134,12 +134,12 @@ Retries (`procedureReplay` in `RoomFacet`, `_unsent` on the session manager) rep
 
 These names get mixed up a lot.
 
-| Name                | Who runs it                                                | What it is                                                                                                             |
-| ------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Snapshot loop       | `RoomSessionManager` (`_snapshotUntilClean`, ~1s debounce) | Writes the full document to platform persistence (DO storage, etc.) and may flush pending `$storageUpdated` to clients |
-| `StorageSnapshot`   | `IORoom`                                                   | In-memory document and pending client updates. No wall-clock timer of its own.                                         |
-| `onStorageSnapshot` | Your listener                                              | Your app copying the document to your database. Not the same as the core snapshot pipeline.                            |
-| `onStorageEdits`    | `StorageEdits`                                             | About once per second, batched deltas for your app. Not tied to when persistence runs.                                 |
+| Name                | Who runs it                                                | What it is                                                                                                                          |
+| ------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Snapshot loop       | `RoomSessionManager` (`_snapshotUntilClean`, ~1s debounce) | Writes the full document to platform persistence (DO storage, etc.) and may flush pending `$storageUpdated` to clients              |
+| `StorageSnapshot`   | `IORoom`                                                   | In-memory document and pending client updates. No wall-clock timer of its own.                                                      |
+| `onStorageSnapshot` | Your listener                                              | Your app copying the document to your database. Not the same as the core snapshot pipeline.                                         |
+| `onStorageEdits`    | `StorageEdits`                                             | One opening base when a non-empty document is loaded, then batched deltas about once per second. Not tied to when persistence runs. |
 
 For treaty storage, `LoadedStorage.generation` is captured when `prepare` starts. If the snapshot seals before commit, that commit is dropped (`_commitLoadedStorage`).
 

@@ -1,14 +1,14 @@
 import type { IODefs } from "./IODefs";
-import type { IOStorageEdit } from "./types";
+import type { IOStorageEditDraft } from "./types";
 
-type ClientClock = readonly [string, number];
-
-type Reservation<T extends IODefs> = IOStorageEdit<T> & {
+type Reservation<T extends IODefs> = IOStorageEditDraft<T> & {
     seq: number;
-    version: readonly ClientClock[];
 };
 
-const covers = (doc: ReadonlyMap<string, number>, version: readonly ClientClock[]): boolean => {
+const covers = (
+    doc: ReadonlyMap<string, number>,
+    version: IOStorageEditDraft["version"],
+): boolean => {
     for (const [id, clock] of version) {
         if ((doc.get(id) ?? 0) < clock) return false;
     }
@@ -21,7 +21,9 @@ const covers = (doc: ReadonlyMap<string, number>, version: readonly ClientClock[
  * the order their groups first arrived. Counters from different clients are not
  * comparable.
  */
-const orderCovered = <T extends IODefs>(ready: readonly Reservation<T>[]): IOStorageEdit<T>[] => {
+const orderCovered = <T extends IODefs>(
+    ready: readonly Reservation<T>[],
+): IOStorageEditDraft<T>[] => {
     const groups = new Map<string, Reservation<T>[]>();
 
     for (const item of ready) {
@@ -56,11 +58,12 @@ const orderCovered = <T extends IODefs>(ready: readonly Reservation<T>[]): IOSto
 
                         return left.seq - right.seq;
                     })
-                    .map(({ operator, procedure, update, user }) => ({
+                    .map(({ operator, procedure, update, user, version }) => ({
                         operator,
                         procedure,
                         update,
                         user,
+                        version,
                     })),
             )
     );
@@ -75,7 +78,7 @@ export class StorageReservations<T extends IODefs = IODefs> {
     /** `0` keeps every waiting update. A positive cap matches the document size limit. */
     constructor(private readonly _maxBytes = 0) {}
 
-    public add(input: IOStorageEdit<T> & { version: readonly ClientClock[] }): void {
+    public add(input: IOStorageEditDraft<T>): void {
         const bytes = input.update.length;
 
         // One update larger than the document limit is never retained.
@@ -98,7 +101,7 @@ export class StorageReservations<T extends IODefs = IODefs> {
     public takeCovered(
         doc: ReadonlyMap<string, number>,
         contained: (update: string) => boolean,
-    ): IOStorageEdit<T>[] {
+    ): IOStorageEditDraft<T>[] {
         const ready: Reservation<T>[] = [];
         const waiting: Reservation<T>[] = [];
 

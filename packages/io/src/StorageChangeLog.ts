@@ -1,7 +1,7 @@
 import type { MaybePromise } from "@pluv/types";
 import { ArmedWait } from "./utils";
 import type { IODefs } from "./IODefs";
-import type { IOStorageEdit, IOStorageEditsEvent } from "./types";
+import type { IOStorageEdit, IOStorageEditDraft, IOStorageEditsEvent } from "./types";
 
 /**
  * Ordered document edits for `onStorageEdits`. The first edit starts the wait.
@@ -9,12 +9,15 @@ import type { IOStorageEdit, IOStorageEditsEvent } from "./types";
  * construct this.
  */
 export class StorageChangeLog<T extends IODefs = IODefs> {
-    private _changes: IOStorageEdit<T>[] = [];
+    private _changes: IOStorageEditDraft<T>[] = [];
     private _closed = false;
     private _queue: Promise<void> = Promise.resolve();
 
     private readonly _getContext: () => Promise<T["context"]>;
     private readonly _onEdits: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
+    private readonly _prepare: (
+        drafts: readonly IOStorageEditDraft<T>[],
+    ) => Promise<readonly IOStorageEdit<T>[]>;
     private readonly _room: string;
     private readonly _wait: ArmedWait;
 
@@ -23,15 +26,17 @@ export class StorageChangeLog<T extends IODefs = IODefs> {
         intervalMs: number;
         keepAlive: (promise: Promise<unknown>) => void;
         onEdits: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
+        prepare: (drafts: readonly IOStorageEditDraft<T>[]) => Promise<readonly IOStorageEdit<T>[]>;
         room: string;
     }) {
         this._getContext = config.getContext;
         this._onEdits = config.onEdits;
+        this._prepare = config.prepare;
         this._room = config.room;
         this._wait = new ArmedWait(config.intervalMs, config.keepAlive);
     }
 
-    public push(changes: readonly IOStorageEdit<T>[]): void {
+    public push(changes: readonly IOStorageEditDraft<T>[]): void {
         if (this._closed || changes.length === 0) return;
 
         this._changes.push(...changes);
@@ -74,13 +79,29 @@ export class StorageChangeLog<T extends IODefs = IODefs> {
 
         this._changes = [];
 
+        // `prepare` stores the seqs. Until that returns, these drafts keep
+        // those seqs, so a failed history write must send this same list again.
+        // A listener throw is after that write, and that batch is not sent again.
+        let prepared = false;
+
         try {
             const context = await this._getContext();
+            const stamped = await this._prepare(changes);
 
-            await this._onEdits({ changes, context, room: this._room });
+            prepared = true;
+            await this._onEdits({ changes: stamped, context, room: this._room });
         } catch (error) {
             console.error(error);
+
+            if (!prepared) this._requeue(changes);
         }
+    }
+
+    private _requeue(changes: readonly IOStorageEditDraft<T>[]): void {
+        if (this._closed || changes.length === 0) return;
+
+        this._changes = [...changes, ...this._changes];
+        this._arm();
     }
 
     private async _flush(): Promise<void> {

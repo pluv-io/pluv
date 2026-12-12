@@ -1,4 +1,5 @@
 import { AbstractPersistence } from "@pluv/io";
+import type { StorageHistoryCursor } from "@pluv/io";
 import { PersistenceCloudflareTransactionalStorage } from "@pluv/persistence-cloudflare-transactional-storage";
 import type { JsonObject } from "@pluv/types";
 import { isPlatformDatabaseRoom, readDatabaseUrl } from "../../../db/neon";
@@ -39,6 +40,10 @@ export class NeonRoomPersistence extends AbstractPersistence {
         return this.#users().deleteUsers(room);
     }
 
+    public getStorageHistory(room: string): Promise<StorageHistoryCursor | null> {
+        return this.#users().getStorageHistory(room);
+    }
+
     public getStorageState(room: string): Promise<string | null> {
         if (this.#usesNeon(room)) return Promise.resolve(null);
 
@@ -55,6 +60,10 @@ export class NeonRoomPersistence extends AbstractPersistence {
 
     public getUsersSize(room: string): Promise<number> {
         return this.#users().getUsersSize(room);
+    }
+
+    public setStorageHistory(room: string, cursor: StorageHistoryCursor): Promise<void> {
+        return this.#users().setStorageHistory(room, cursor);
     }
 
     public setStorageState(room: string, state: string): Promise<void> {

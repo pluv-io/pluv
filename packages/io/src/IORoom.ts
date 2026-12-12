@@ -278,6 +278,7 @@ export class IORoom<T extends IODefs = IODefs>
                   },
                   maxBytes: this.limits.storageMaxSize ?? 0,
                   onEdits: (event) => onStorageEdits(event),
+                  persistence: this._platform.persistence,
                   room: this.id,
               })
             : null;
@@ -688,8 +689,7 @@ export class IORoom<T extends IODefs = IODefs>
 
             this._snapshot.reopen();
             this._snapshot.attach(doc);
-            this._edits?.reopen();
-            this._edits?.attach(doc);
+            await this._edits?.open(doc, this._storage.storageSeeded);
 
             const uninitialize = async (): Promise<void> => {
                 if (this._teardown) return this._teardown;
@@ -751,7 +751,14 @@ export class IORoom<T extends IODefs = IODefs>
             return { uninitialize };
         })();
 
-        this._uninitialize = promise.then((result) => result.uninitialize);
+        const pending = promise.then((result) => result.uninitialize);
+
+        this._uninitialize = pending;
+        // Open can fail before register awaits it. That await still rejects.
+        // Clear it so the next register on this room starts init again.
+        pending.catch(() => {
+            if (this._uninitialize === pending) this._uninitialize = null;
+        });
     }
 
     private async _readStorageJson(): Promise<unknown> {

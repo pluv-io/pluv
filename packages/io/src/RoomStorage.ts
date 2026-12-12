@@ -72,6 +72,10 @@ export class RoomStorage<T extends IODefs = IODefs> {
     }
 
     private async _loadInitialDoc(): Promise<CrdtDocLike<any, any>> {
+        // A failed open does not destroy the room, so the previous load's flag
+        // must not make this load look seeded.
+        this._storageSeeded = false;
+
         const doc = this._docFactory.getEmpty();
 
         const [encodedState, context] = await Promise.all([
