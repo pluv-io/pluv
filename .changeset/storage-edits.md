@@ -2,7 +2,7 @@
 "@pluv/io": major
 ---
 
-`onStorageEdits` reports the document loaded with the room, and numbers every change.
+`onStorageEdits` reports the document loaded with the room, and numbers every change. Delivery is best-effort. `seq` orders what the room sends, not what you stored.
 
 Each entry in `changes` is a `base` or an `edit`. A `base` is the encoded document and its state vector, sent when a non-empty document is loaded. An `edit` is a later document change. It still has `update`, `user`, `operator`, and `procedure`, and now also the clocks that change ends on. Both kinds carry a `seq` that keeps increasing for the room, including after the room wakes.
 
