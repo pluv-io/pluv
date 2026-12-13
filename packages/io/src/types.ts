@@ -184,9 +184,10 @@ export type BasePluvIOListeners<T extends IODefs = IODefs> = {
     onRoomMessage: (event: IORoomMessageEvent<T>) => void;
     onStorageDestroyed: (event: IORoomListenerEvent<T>) => void;
     /**
-     * Document changes, about once a second, and an opening base when a
-     * non-empty document is loaded. This is not every update in the document.
-     * Use the snapshot for the full document, and handle gaps yourself.
+     * Best-effort document changes, about once a second, and an opening base
+     * when a non-empty document is loaded. This is not every update in the
+     * document. `seq` orders what the room sends, not what you stored. Use the
+     * snapshot for the full document, and handle gaps yourself.
      *
      * The opening base is the encoded document and its state vector. It is
      * reported while the room is starting, before register and storage calls
