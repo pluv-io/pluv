@@ -108,9 +108,32 @@ Handlers do not always finish in one turn.
 | Still running (e.g. async `prepare`) | `DeferredResult<T>` | `{ $suspended: true }`, then `deliverFrames` or `finish` on the supervisor |
 | Slow presence patch                  | `DeferredResult`    | `{ $suspended: true }`, then `deliverPresence`                             |
 
-The session manager uses `SerialQueue.finish` so slow work does not block the whole room. The current task leaves the queue while a promise runs, then comes back to write frames. That lines up with [`task-sequencing.mdx`](../../apps/docs/content/docs/architecture/task-sequencing.mdx).
+The session manager runs that work on a `SerialQueue`, and orders prepared storage commits with a `CommitGate`. The user-facing order is [`task-sequencing.mdx`](../../apps/docs/content/docs/architecture/task-sequencing.mdx).
 
-While room limits are still loading, `ExclusiveUntil` serializes work the same way. Do not `await queue.run()` from inside a task that is already on the queue. Use `finish` instead.
+## `SerialQueue` and `CommitGate`
+
+`RoomSessionManager` owns one `SerialQueue`. `run` appends a task to a tail and runs tasks one at a time. A task that is already on the queue cannot `await queue.run()`. That wait includes the running task, so it never settles. `finish` is how a task leaves the line and comes back.
+
+`finish` takes a task and a `commit` callback. The task returns one of three shapes, the same three outcomes as the table above:
+
+| Task returns           | What the queue does                                                                                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ value }`            | Runs `commit(value)` before the next task starts                                                                                                                       |
+| `{ pending }`          | Releases the queue, waits for the promise, then runs `commit` as a new `run` behind whatever is already on the line. If the promise rejects, `commit` is not scheduled |
+| `{ $suspended: true }` | Releases the queue and does not call `commit`. Hosted delivery sends the frames later                                                                                  |
+
+The tail treats a rejected task as done, so one failure does not freeze the tasks behind it. The promise returned to the caller still rejects. Leave that swallow in place.
+
+`ExclusiveUntil` uses the same self-wait rule, and only while room limits are still loading. After `room.limits` is set, its tasks run immediately.
+
+`CommitGate` is not a second queue. It orders prepared storage commits against each other. `reserve` runs when a storage `prepare` has started and the task is still on the line, so the order is the order of the calls, not whichever load finishes first. `previous` settles when the earlier reserved commit calls `finish`. `finish` runs once per reservation. Calling it again does nothing. Skipping it leaves every later prepare waiting.
+
+An unprepared storage procedure does not reserve a commit. It can land between two prepares. The session manager still chains those procedure writes on `_storageWrites`, so a later read waits for them.
+
+Two gates:
+
+- The session manager (`_invokeStorageProcedureForSocket`) waits on `previous` off the queue, then `commitLoadedStorage` runs when that task is back on the line. If the load rejects, it calls `finish` and does not schedule `commit`.
+- `RoomFacet` commits immediately when `idle` is true, while the caller's queue is still held. When an earlier commit is still open, the facet reserves, returns `{ $suspended: true }`, and `send` writes after `previous` settles. Waiting inside that RPC would hold the caller's queue.
 
 ## `$storageUpdated` is different from most frames
 
@@ -146,6 +169,8 @@ For treaty storage, `LoadedStorage.generation` is captured when `prepare` starts
 ## Things that tend to break
 
 - Do not `await queue.run(...)` from a callback that is already on `SerialQueue`. Use `finish`.
+- Call `CommitGate.finish` when a prepared commit succeeds and when the load fails. A missed `finish` blocks every later prepare.
+- Leave the rejection swallow on `SerialQueue`'s tail. The caller promise is what surfaces the error.
 - On Cloudflare, `platform.keepAlive` keeps the isolate up for snapshots, retries, and listener promises.
 - The supervisor isolate outlives the user facet. Failed frame delivery goes to `_unsent` on the session manager.
 - On Cloudflare Durable Objects, `$ping` and `$pong` are answered by the DO auto-response in `CloudflarePlatform`, not by a room procedure.
@@ -160,6 +185,7 @@ For treaty storage, `LoadedStorage.generation` is captured when `prepare` starts
 | A user-defined event                  | `IORoom._message`, `PluvRouter`                                                                                   |
 | Join or register                      | `RoomSessionManager.register`, `IORoom._register`, `_initializeStorage`                                           |
 | Treaty storage prepare or commit      | `IORoom._applyStorageProcedure`, `_commitLoadedStorage`; `CommitGate` in session manager `__experimental_storage` |
+| Task order or prepared commit order   | `SerialQueue`, `CommitGate`, `RoomSessionManager._invokeStorageProcedureForSocket`, `RoomFacet` storage apply     |
 | Pending storage list                  | `IORoom._queueStorageFrames`, `_dropStorageUpdates`, `_releaseStorage`, `flushSnapshot`                           |
 | Hosted suspend and deliver later      | `RoomFacet`, `RoomDelivery` and `StorageProcedureDelivery` in `supervisor.ts`                                     |
 | A new built-in `$` event              | `createSessionRouter` or `createStorageRouter`, then `packages/client/src/PluvRoom.ts`                            |
