@@ -22,6 +22,14 @@ const isStorageHistory = (value: unknown): value is StorageHistoryCursor => {
     );
 };
 
+const assertTransaction = (result: readonly (readonly [Error | null, unknown])[] | null): void => {
+    if (!result) throw new Error("Storage edit write was discarded.");
+
+    for (const [error] of result) {
+        if (error) throw error;
+    }
+};
+
 const readStorageHistory = (data: string): StorageHistoryCursor => {
     let parsed: unknown;
 
@@ -170,9 +178,7 @@ export class PersistenceRedis extends AbstractPersistence {
 
         multi.set(this._getRoomHistoryKey(room), JSON.stringify(cursor));
 
-        const result = await multi.exec();
-
-        if (!result) throw new Error("Storage edit write was discarded.");
+        assertTransaction(await multi.exec());
     }
 
     public async listStorageEdits(room: string): Promise<StorageEditRecord[]> {
@@ -210,9 +216,7 @@ export class PersistenceRedis extends AbstractPersistence {
 
         if (writes === 0) return;
 
-        const result = await multi.exec();
-
-        if (!result) throw new Error("Storage edit write was discarded.");
+        assertTransaction(await multi.exec());
     }
 
     public async deleteAcceptedStorageEdits(room: string, throughSeq: number): Promise<void> {

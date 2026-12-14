@@ -2,18 +2,31 @@ import type { CrdtDocLike } from "@pluv/types";
 import type { PluvIOLimits, SnapshotFlush } from "./types";
 import { oneLine } from "./utils";
 
+/** One attempt to store the live document. `notify` is true when the app should hear about it. */
+export type StorageSnapshotSaveEvent = {
+    doc: CrdtDocLike<any, any>;
+    notify: boolean;
+};
+
+/** What one snapshot save did. `withheld` keeps the previous snapshot. */
+export type SnapshotSaveResult =
+    | { kind: "stored"; encoded: string }
+    | { kind: "oversized" }
+    | { kind: "withheld" };
+
 /** A write during the snapshot, a write from `onStorageSnapshot`, or a document past the size limit. */
 type StoreInfo = {
     duringNotify: boolean;
     duringSnapshot: boolean;
     oversized: boolean;
+    withheld: boolean;
 };
 
 /**
  * The room's snapshot. The document stays live. This copies it when asked.
  * The session manager owns the clock.
  */
-export class StorageSnapshot<TContext> {
+export class StorageSnapshot {
     private _closed = false;
     private _dirty = false;
     private _epoch = 0;
@@ -24,34 +37,21 @@ export class StorageSnapshot<TContext> {
     private _unsubscribe: (() => void) | null = null;
     private _untilClean: Promise<void> | null = null;
 
-    private readonly _getContext: () => Promise<TContext>;
     private readonly _getDoc: () => Promise<CrdtDocLike<any, any>>;
     private readonly _keepAlive: (promise: Promise<unknown>) => void;
     private readonly _limits: Pick<PluvIOLimits, "storageMaxSize">;
-    private readonly _onStored: (event: {
-        context: TContext;
-        encodedState: string;
-        room: string;
-    }) => void;
-    private readonly _room: string;
-    private readonly _setStorageState: (encodedState: string) => Promise<unknown>;
+    private readonly _save: (event: StorageSnapshotSaveEvent) => Promise<SnapshotSaveResult>;
 
     constructor(config: {
-        getContext: () => Promise<TContext>;
         getDoc: () => Promise<CrdtDocLike<any, any>>;
         keepAlive: (promise: Promise<unknown>) => void;
         limits: Pick<PluvIOLimits, "storageMaxSize">;
-        onStored: (event: { context: TContext; encodedState: string; room: string }) => void;
-        room: string;
-        setStorageState: (encodedState: string) => Promise<unknown>;
+        save: (event: StorageSnapshotSaveEvent) => Promise<SnapshotSaveResult>;
     }) {
-        this._getContext = config.getContext;
         this._getDoc = config.getDoc;
         this._keepAlive = config.keepAlive;
         this._limits = config.limits;
-        this._onStored = config.onStored;
-        this._room = config.room;
-        this._setStorageState = config.setStorageState;
+        this._save = config.save;
     }
 
     public get closed(): boolean {
@@ -118,14 +118,14 @@ export class StorageSnapshot<TContext> {
         if (!this._dirty) return "clean";
 
         const doc = await this._getDoc();
-        const context = await this._getContext();
 
         if (this._closed) return "closed";
         if (!this._dirty) return "clean";
 
-        const stored = await this._store({ context, doc, notify: true });
+        const stored = await this._store(doc, true);
 
         if (this._closed) return "closed";
+        if (stored.withheld) return "dirty";
         if (stored.oversized || (!stored.duringNotify && !stored.duringSnapshot)) {
             this._markClean();
 
@@ -134,9 +134,10 @@ export class StorageSnapshot<TContext> {
 
         // The listener's write is stored next. That snapshot does not call the listener
         // again, so a write on every snapshot cannot keep this clock alive.
-        const follow = await this._store({ context, doc, notify: false });
+        const follow = await this._store(doc, false);
 
         if (this._closed) return "closed";
+        if (follow.withheld) return "dirty";
         if (follow.oversized || !follow.duringSnapshot) {
             this._markClean();
 
@@ -208,15 +209,21 @@ export class StorageSnapshot<TContext> {
         if (!this._dirty) return;
 
         const doc = await this._getDoc();
-        const context = await this._getContext();
 
         let notify = true;
 
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop
-            const stored = await this._store({ context, doc, notify });
+            const stored = await this._store(doc, notify);
 
             notify = false;
+
+            // Close does not replace the stored snapshot with unstamped bytes.
+            if (stored.withheld) {
+                this._markClean();
+
+                return;
+            }
 
             if (stored.oversized || (!stored.duringNotify && !stored.duringSnapshot)) {
                 this._markClean();
@@ -227,7 +234,7 @@ export class StorageSnapshot<TContext> {
             if (stored.duringSnapshot) continue;
 
             // oxlint-disable-next-line eslint/no-await-in-loop
-            const follow = await this._store({ context, doc, notify: false });
+            const follow = await this._store(doc, false);
 
             if (follow.oversized || !follow.duringSnapshot) {
                 this._markClean();
@@ -237,39 +244,27 @@ export class StorageSnapshot<TContext> {
         }
     }
 
-    private async _store(params: {
-        context: TContext;
-        doc: CrdtDocLike<any, any>;
-        notify: boolean;
-    }): Promise<StoreInfo> {
-        const { context, doc, notify } = params;
-        const encodedState = doc.getEncodedState();
+    private async _store(doc: CrdtDocLike<any, any>, notify: boolean): Promise<StoreInfo> {
+        const epoch = this._epoch;
+        const saved = await this._save({ doc, notify });
 
-        if (this._exceedsLimit(encodedState)) {
+        if (saved.kind === "withheld") {
+            return { duringNotify: false, duringSnapshot: false, oversized: false, withheld: true };
+        }
+
+        if (saved.kind === "oversized") {
             this._markClean();
 
-            return { duringNotify: false, duringSnapshot: false, oversized: true };
+            return { duringNotify: false, duringSnapshot: false, oversized: true, withheld: false };
         }
 
-        const epoch = this._epoch;
-
-        await this._setStorageState(encodedState);
-
-        const duringSnapshot = this._epoch !== epoch;
-        const notifiedAt = this._epoch;
-
-        if (notify) {
-            this._onStored({
-                context,
-                encodedState,
-                room: this._room,
-            });
-        }
+        const changed = this._epoch !== epoch;
 
         return {
-            duringNotify: this._epoch !== notifiedAt,
-            duringSnapshot,
+            duringNotify: changed,
+            duringSnapshot: changed,
             oversized: false,
+            withheld: false,
         };
     }
 

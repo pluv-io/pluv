@@ -38,9 +38,10 @@ export abstract class AbstractPersistence {
     public abstract setStorageState(room: string, state: string): Promise<void>;
 
     /**
-     * Writes `rows` and the history cursor together. A row stays until the
-     * listener has accepted it and a snapshot that contains that change has
-     * been stored.
+     * Commits `rows` and the history cursor together. One lands only when the
+     * other does. A repeated `(room, seq)` with the same `update` must succeed.
+     * A row stays until the listener has accepted it and a snapshot that
+     * contains that change has been stored.
      */
     public abstract appendStorageEdits(
         room: string,

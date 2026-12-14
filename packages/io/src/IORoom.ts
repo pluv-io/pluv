@@ -20,7 +20,11 @@ import type { IODefs, IOLikeFromDefs } from "./IODefs";
 import type { PluvRouter } from "./PluvRouter";
 import { RoomStorage } from "./RoomStorage";
 import { StorageEdits } from "./StorageEdits";
-import { StorageSnapshot } from "./StorageSnapshot";
+import {
+    StorageSnapshot,
+    type SnapshotSaveResult,
+    type StorageSnapshotSaveEvent,
+} from "./StorageSnapshot";
 import { STORAGE_EDITS_INTERVAL_MS } from "./constants";
 import { authorize } from "./authorize";
 import type {
@@ -200,7 +204,7 @@ export class IORoom<T extends IODefs = IODefs>
 
     private readonly _edits: StorageEdits<T> | null;
 
-    private readonly _snapshot: StorageSnapshot<T["context"]>;
+    private readonly _snapshot: StorageSnapshot;
     private readonly _context: PluvContext<T["platform"], T["context"]>;
     private readonly _debug: boolean;
     private readonly _listeners: IORoomListeners<T>;
@@ -272,7 +276,9 @@ export class IORoom<T extends IODefs = IODefs>
         this._edits = onStorageEdits
             ? new StorageEdits({
                   getContext: () => this._getContext(),
+                  getDoc: () => this._doc,
                   intervalMs: STORAGE_EDITS_INTERVAL_MS,
+                  isSnapshotCurrent: () => !this._snapshot.dirty,
                   keepAlive: (promise) => {
                       this._platform.keepAlive(promise);
                   },
@@ -283,19 +289,23 @@ export class IORoom<T extends IODefs = IODefs>
               })
             : null;
         this._snapshot = new StorageSnapshot({
-            getContext: () => this._getContext(),
             getDoc: () => this._doc,
             keepAlive: (promise) => {
                 this._platform.keepAlive(promise);
             },
             limits: this.limits,
-            onStored: (event) => {
-                void this._listeners.onStorageSnapshot(event);
-            },
-            room: this.id,
-            setStorageState: (encodedState) =>
-                this._platform.persistence.setStorageState(this.id, encodedState),
+            save: (event) => this._saveSnapshot(event),
         });
+
+        // No listener means this room keeps no outbox. Drop rows a previous
+        // listener left behind. Construction does not wait on this.
+        if (!this._edits) {
+            this._platform.keepAlive(
+                this._platform.persistence.deleteStorageEdits(this.id).catch((error: unknown) => {
+                    console.error(error);
+                }),
+            );
+        }
 
         this._listeners = {
             onRoomDestroyed: (event) => onRoomDestroyed?.(event),
@@ -563,6 +573,39 @@ export class IORoom<T extends IODefs = IODefs>
         await uninitialize();
     }
 
+    private async _saveSnapshot(event: StorageSnapshotSaveEvent): Promise<SnapshotSaveResult> {
+        const { doc, notify } = event;
+        const edits = this._edits;
+        const captured = edits
+            ? await edits.capture(doc)
+            : {
+                  commit: () => Promise.resolve(),
+                  encoded: doc.getEncodedState(),
+              };
+
+        // A failed stamp left drafts without a seq. Keep the previous snapshot.
+        if (!captured) return { kind: "withheld" };
+
+        const storageSize = new TextEncoder().encode(captured.encoded).length;
+
+        if (!!this.limits.storageMaxSize && storageSize > this.limits.storageMaxSize) {
+            return { kind: "oversized" };
+        }
+
+        await this._platform.persistence.setStorageState(this.id, captured.encoded);
+        await captured.commit();
+
+        if (notify) {
+            void this._listeners.onStorageSnapshot({
+                context: await this._getContext(),
+                encodedState: captured.encoded,
+                room: this.id,
+            });
+        }
+
+        return { kind: "stored", encoded: captured.encoded };
+    }
+
     private get _doc(): Promise<CrdtDocLike<any, any>> {
         if (!this._uninitialize) return this._storage.doc;
 
@@ -808,60 +851,17 @@ export class IORoom<T extends IODefs = IODefs>
         }
 
         if (update) {
-            // A gap integrates part of these bytes. Pausing keeps that fragment off the log.
-            this._edits?.pause(true);
-
-            let encodedState: string;
-
-            try {
-                this._edits?.reserve(doc, {
-                    operator: params.actor.operator,
-                    procedure: null,
-                    update,
-                    user: params.actor.user,
-                });
-
-                encodedState = this._snapshot.hold(() =>
-                    doc.applyEncodedState({ update }).getEncodedState(),
-                );
-            } finally {
-                this._edits?.pause(false);
-            }
-
-            // Admit the reserved bytes now that the apply has finished.
-            this._edits?.note(doc);
-
-            const storageSize = new TextEncoder().encode(encodedState).length;
-
-            if (!!this.limits.storageMaxSize && storageSize > this.limits.storageMaxSize) {
-                throw new Error("Storage has exceeded the size limit");
-            }
-
-            this._storage.storageSeeded = true;
-
-            const epoch = this._snapshot.epoch;
-            const stored = await this._platform.persistence
-                .setStorageState(this.id, encodedState)
-                .then(() => true)
-                .catch((error: unknown) => {
-                    this._logDebug(error);
-
-                    return false;
-                });
-
-            if (stored) {
-                this._snapshot.acknowledge(epoch);
-                void this._listeners.onStorageSnapshot({
-                    context,
-                    encodedState,
-                    room: this.id,
-                });
-            }
+            const seeded = await this._seedStorage({
+                actor: params.actor,
+                context,
+                doc,
+                update,
+            });
 
             return {
                 changeKind: "initialized",
-                state: stateForClient(encodedState),
-                storageDirty: this._snapshot.dirty,
+                state: stateForClient(seeded.encoded),
+                storageDirty: seeded.storageDirty,
             };
         }
 
@@ -872,6 +872,96 @@ export class IORoom<T extends IODefs = IODefs>
             state: stateForClient(encodedState),
             storageDirty: this._snapshot.dirty,
         };
+    }
+
+    private async _seedStorage(params: {
+        actor: RoomJoinActor<T>;
+        context: T["context"];
+        doc: CrdtDocLike<any, any>;
+        update: string;
+    }): Promise<{ encoded: string; storageDirty: boolean }> {
+        const { actor, context, doc, update } = params;
+
+        // A gap integrates part of these bytes. Pausing keeps that fragment off the log.
+        this._edits?.pause(true);
+
+        let encodedState: string;
+
+        try {
+            // Bytes already in the document are not a new edit.
+            if (!doc.containsUpdate(update)) {
+                this._edits?.reserve(doc, {
+                    operator: actor.operator,
+                    procedure: null,
+                    update,
+                    user: actor.user,
+                });
+            }
+
+            encodedState = this._snapshot.hold(() =>
+                doc.applyEncodedState({ update }).getEncodedState(),
+            );
+        } finally {
+            this._edits?.pause(false);
+        }
+
+        // Admit the reserved bytes now that the apply has finished.
+        this._edits?.note(doc);
+
+        const storageSize = new TextEncoder().encode(encodedState).length;
+
+        if (!!this.limits.storageMaxSize && storageSize > this.limits.storageMaxSize) {
+            throw new Error("Storage has exceeded the size limit");
+        }
+
+        this._storage.storageSeeded = true;
+
+        let captured: { commit: () => Promise<void>; encoded: string } | null = null;
+
+        try {
+            captured = (await this._edits?.capture(doc)) ?? null;
+        } catch (error: unknown) {
+            this._logDebug(error);
+        }
+
+        const encoded = captured?.encoded ?? doc.getEncodedState();
+        const editsReady = captured !== null || !this._edits;
+
+        if (
+            !editsReady ||
+            (!!this.limits.storageMaxSize &&
+                new TextEncoder().encode(encoded).length > this.limits.storageMaxSize)
+        ) {
+            return { encoded, storageDirty: true };
+        }
+
+        const epoch = this._snapshot.epoch;
+        const stored = await this._platform.persistence
+            .setStorageState(this.id, encoded)
+            .then(() => true)
+            .catch((error: unknown) => {
+                this._logDebug(error);
+
+                return false;
+            });
+
+        if (stored) {
+            this._snapshot.acknowledge(epoch);
+
+            try {
+                await captured?.commit();
+            } catch (error: unknown) {
+                this._logDebug(error);
+            }
+
+            void this._listeners.onStorageSnapshot({
+                context,
+                encodedState: encoded,
+                room: this.id,
+            });
+        }
+
+        return { encoded, storageDirty: this._snapshot.dirty };
     }
 
     private _logDebug(...data: unknown[]): void {
@@ -974,13 +1064,18 @@ export class IORoom<T extends IODefs = IODefs>
 
                 if (incoming && data.origin !== "$initialized") {
                     // Reading the version throws when the bytes are not an update.
-                    // This catch reports that to the sender.
-                    this._edits.reserve(doc, {
-                        operator: session.operator,
-                        procedure: typeof data.procedure === "string" ? data.procedure : null,
-                        update: incoming,
-                        user: session.user,
-                    });
+                    // This catch reports that to the sender. Bytes already in the
+                    // document are a client retry. The pause below keeps the
+                    // follow-up note to reservations, so skipping reserve does
+                    // not take another seq.
+                    if (!doc.containsUpdate(incoming)) {
+                        this._edits.reserve(doc, {
+                            operator: session.operator,
+                            procedure: typeof data.procedure === "string" ? data.procedure : null,
+                            update: incoming,
+                            user: session.user,
+                        });
+                    }
                     // A gap integrates part of these bytes. That notice is shorter than
                     // the reservation, so recording it would report the edit twice.
                     this._edits.pause(true);

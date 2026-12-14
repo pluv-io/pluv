@@ -184,23 +184,24 @@ export type BasePluvIOListeners<T extends IODefs = IODefs> = {
     onRoomMessage: (event: IORoomMessageEvent<T>) => void;
     onStorageDestroyed: (event: IORoomListenerEvent<T>) => void;
     /**
-     * Best-effort document changes, about once a second, and an opening base
-     * when a non-empty document is loaded. This is not every update in the
-     * document. `seq` orders what the room sends, not what you stored. Use the
-     * snapshot for the full document, and handle gaps yourself.
+     * Document changes, about once a second, and an opening base when a
+     * non-empty document is loaded. The same `seq` and the same bytes are sent
+     * again after a throw or a restart, and that `seq` is never reused. A
+     * returned base is not kept. A later wake with no snapshot reads
+     * `getInitialStorage` again. A later copy of bytes the document already
+     * contains does not take another `seq`.
      *
-     * The opening base is the encoded document and its state vector. It is
-     * reported while the room is starting, before register and storage calls
-     * proceed. Do not wait on this room from that callback. A later wake does
-     * not report it again. The same `seq` may arrive more than once, and it is
-     * not reused for a different change. An update that arrives before the
-     * changes it depends on is reported only after those changes arrive. The
-     * part that already applied is saved with the room, and if the room closes
-     * first it never appears here. Updates past the document size limit can
-     * land in the document and still be left out. If the opening base's
-     * listener throws, that `seq` is sent again and register does not finish.
-     * If an edit's listener throws, that `seq` is not sent again, and the
-     * next edit takes the next `seq`.
+     * Returning means those bytes are stored on your side. The room still
+     * keeps an edit until a snapshot contains it. The snapshot is the full
+     * document. It does not stand in for a change you missed. An edit the
+     * saved document never contains is sent again on every wake for as long
+     * as that room id is kept. Later edits are still sent, and they stay
+     * stored, including one the snapshot already contains, because the delete
+     * stops at that row.
+     *
+     * The opening base, and any edit sent again on wake, runs before register
+     * finishes. Do not wait on this room from those callbacks. A throw there
+     * leaves register unfinished.
      */
     onStorageEdits: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
     onStorageSnapshot: (event: IOStorageSnapshotEvent<T>) => MaybePromise<void>;
@@ -257,7 +258,8 @@ export type IOStorageEditDraft<T extends IODefs = IODefs> = {
 
 /**
  * The encoded document loaded for the room, and the state vector of that
- * document. Emitted once. A later wake does not emit it again.
+ * document. The same `seq` is sent again after a throw or a restart. A later
+ * wake does not record another base once this one has been recorded.
  */
 export type IOStorageBase = {
     kind: "base";

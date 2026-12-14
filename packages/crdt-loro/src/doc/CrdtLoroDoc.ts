@@ -210,9 +210,28 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
         }
     }
 
-    public containsUpdate(_update: string): boolean {
-        // Loro deletes are operations, so the version compare is enough.
-        return true;
+    public containsUpdate(update: string): boolean {
+        if (!update) return true;
+
+        // A delete moves the oplog version, so the end clocks are enough.
+        // A snapshot that stopped earlier is behind those clocks.
+        const version = this.value.oplogVersion();
+
+        try {
+            const have = new Map<string, number>();
+
+            for (const [peer, counter] of version.toJSON()) {
+                have.set(peer, counter);
+            }
+
+            for (const [peer, counter] of this.readUpdateVersion(update)) {
+                if ((have.get(peer) ?? 0) < counter) return false;
+            }
+
+            return true;
+        } finally {
+            version.free();
+        }
     }
 
     public hasPending(): boolean {

@@ -314,8 +314,8 @@ export class PersistenceCloudflareTransactionalStorage extends AbstractPersisten
                         INSERT INTO ${SQLITE_EDITS_TABLE}(room, seq, accepted, data)
                         VALUES ${values}
                         ON CONFLICT(room, seq) DO UPDATE SET
-                            accepted = excluded.accepted,
-                            data = excluded.data;
+                            data = CASE WHEN accepted = 1 THEN data ELSE excluded.data END,
+                            accepted = CASE WHEN accepted = 1 THEN accepted ELSE excluded.accepted END;
                     `,
                     ...binds,
                 );
@@ -379,7 +379,8 @@ export class PersistenceCloudflareTransactionalStorage extends AbstractPersisten
                 state.storage.sql.exec(
                     sql`
                         UPDATE ${SQLITE_EDITS_TABLE}
-                        SET accepted = 1
+                        SET accepted = 1,
+                            data = json_set(data, '$.accepted', json('true'))
                         WHERE room = ? AND seq IN (${marks});
                     `,
                     room,
@@ -460,12 +461,10 @@ export class PersistenceCloudflareTransactionalStorage extends AbstractPersisten
             transactionSync?: (fn: () => void) => void;
         };
 
-        if (typeof storage?.transactionSync === "function") {
-            storage.transactionSync(run);
-
-            return;
+        if (typeof storage?.transactionSync !== "function") {
+            throw new Error("Durable Object storage has no transactionSync.");
         }
 
-        run();
+        storage.transactionSync(run);
     }
 }

@@ -112,6 +112,37 @@ describe("PersistenceRedis", () => {
         await expect(persistence.getStorageHistory(ROOM_ID)).resolves.toEqual(cursor);
     });
 
+    it("rejects an edit write when a transaction command fails", async () => {
+        const failure = new Error("WRONGTYPE");
+        const chain = {
+            exec: () => Promise.resolve([[failure, null]]),
+            hset: () => chain,
+            set: () => chain,
+        };
+        const row = {
+            accepted: false,
+            kind: "edit" as const,
+            operator: null,
+            procedure: null,
+            seq: 1,
+            stateVector: null,
+            update: "one",
+            user: null,
+            version: [] as const,
+        };
+        const client = {
+            hgetall: () => Promise.resolve({ "1": JSON.stringify(row) }),
+            multi: () => chain,
+        } as unknown as RedisClient;
+        const persistence = open(client);
+        const cursor = { baseRecorded: false, seq: 1 };
+
+        await expect(persistence.appendStorageEdits(ROOM_ID, cursor, [row])).rejects.toThrow(
+            "WRONGTYPE",
+        );
+        await expect(persistence.acceptStorageEdits(ROOM_ID, [1])).rejects.toThrow("WRONGTYPE");
+    });
+
     it("fails a history read when the stored value is not a cursor", async () => {
         const { client, store } = memoryClient();
         const persistence = open(client);

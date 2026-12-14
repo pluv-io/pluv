@@ -34,14 +34,21 @@ export const createMockDurableObjectState = (options?: { failHistoryRead?: boole
             const room = String(binds[0]);
 
             if (query.includes("INSERT INTO")) {
+                const keepAccepted = query.includes("WHEN accepted = 1");
+
                 for (let index = 0; index < binds.length; index += 4) {
                     const rowRoom = String(binds[index]);
                     const bucket = edits.get(rowRoom) ?? new Map();
+                    const seq = Number(binds[index + 1]);
+                    const existing = bucket.get(seq);
 
-                    bucket.set(Number(binds[index + 1]), {
-                        accepted: Number(binds[index + 2]),
-                        data: String(binds[index + 3]),
-                    });
+                    if (!(keepAccepted && existing?.accepted === 1)) {
+                        bucket.set(seq, {
+                            accepted: Number(binds[index + 2]),
+                            data: String(binds[index + 3]),
+                        });
+                    }
+
                     edits.set(rowRoom, bucket);
                 }
 
@@ -50,11 +57,21 @@ export const createMockDurableObjectState = (options?: { failHistoryRead?: boole
 
             if (query.includes("UPDATE")) {
                 const bucket = edits.get(room);
+                const stampJson = query.includes("json_set");
 
                 for (const seq of binds.slice(1)) {
                     const row = bucket?.get(Number(seq));
 
-                    if (row) row.accepted = 1;
+                    if (!row) continue;
+
+                    row.accepted = 1;
+
+                    if (!stampJson) continue;
+
+                    const record = JSON.parse(row.data) as { accepted?: boolean };
+
+                    record.accepted = true;
+                    row.data = JSON.stringify(record);
                 }
 
                 return emptyResult();

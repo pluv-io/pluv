@@ -72,6 +72,18 @@ describe("PersistenceCloudflareTransactionalStorage", () => {
         await expect(persistence.listStorageEdits(ROOM_ID)).resolves.toEqual([first, second]);
 
         await persistence.acceptStorageEdits(ROOM_ID, [1]);
+
+        const stored = state.storage.sql
+            .exec("SELECT data FROM __pluv_storage_edits WHERE room = ?", ROOM_ID)
+            .toArray()
+            .map(
+                (row: { data?: string }) =>
+                    JSON.parse(String(row.data)) as { accepted: boolean; seq: number },
+            );
+
+        expect(stored.find((row: { seq: number }) => row.seq === 1)?.accepted).toBe(true);
+        expect(stored.find((row: { seq: number }) => row.seq === 2)?.accepted).toBe(false);
+
         await persistence.deleteAcceptedStorageEdits(ROOM_ID, 1);
 
         const revived = new PersistenceCloudflareTransactionalStorage().initialize({ state });
@@ -80,6 +92,39 @@ describe("PersistenceCloudflareTransactionalStorage", () => {
         await revived.deleteStorageEdits(ROOM_ID);
         await expect(revived.listStorageEdits(ROOM_ID)).resolves.toEqual([]);
         await expect(revived.getStorageHistory(ROOM_ID)).resolves.toEqual(cursor);
+    });
+
+    it("keeps an accepted edit when the same seq is appended again", async () => {
+        const persistence = new PersistenceCloudflareTransactionalStorage().initialize({
+            state: createMockDurableObjectState(),
+        });
+        const cursor = { baseRecorded: false, seq: 1 };
+        const row = {
+            accepted: false,
+            kind: "edit" as const,
+            operator: null,
+            procedure: null,
+            seq: 1,
+            stateVector: null,
+            update: "one",
+            user: null,
+            version: [] as const,
+        };
+
+        await persistence.appendStorageEdits(ROOM_ID, cursor, [row]);
+        await persistence.appendStorageEdits(ROOM_ID, cursor, [{ ...row, update: "replaced" }]);
+        await expect(persistence.listStorageEdits(ROOM_ID)).resolves.toEqual([
+            { ...row, update: "replaced" },
+        ]);
+
+        await persistence.acceptStorageEdits(ROOM_ID, [1]);
+        await persistence.appendStorageEdits(ROOM_ID, cursor, [
+            { ...row, accepted: false, update: "after-accept" },
+        ]);
+
+        await expect(persistence.listStorageEdits(ROOM_ID)).resolves.toEqual([
+            { ...row, accepted: true, update: "replaced" },
+        ]);
     });
 
     it("writes and accepts more edit rows than one statement can bind", async () => {
@@ -112,6 +157,30 @@ describe("PersistenceCloudflareTransactionalStorage", () => {
                 return row;
             }),
         );
+    });
+
+    it("rejects an edit write when storage has no transactionSync", async () => {
+        const state = createMockDurableObjectState();
+
+        delete (state.storage as { transactionSync?: unknown }).transactionSync;
+
+        const persistence = new PersistenceCloudflareTransactionalStorage().initialize({ state });
+        const row = {
+            accepted: false,
+            kind: "edit" as const,
+            operator: null,
+            procedure: null,
+            seq: 1,
+            stateVector: null,
+            update: "one",
+            user: null,
+            version: [] as const,
+        };
+
+        await expect(
+            persistence.appendStorageEdits(ROOM_ID, { baseRecorded: false, seq: 1 }, [row]),
+        ).rejects.toThrow("Durable Object storage has no transactionSync.");
+        await expect(persistence.listStorageEdits(ROOM_ID)).resolves.toEqual([]);
     });
 
     it("fails a history read when the query fails", async () => {
