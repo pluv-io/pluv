@@ -43,7 +43,6 @@ import {
     getStorageReady,
     identity,
     participantKindsKey,
-    shallowArrayEqual,
     useAsyncQueue,
     useDeepAsyncMemo,
     useRerender,
@@ -537,22 +536,7 @@ export const createBundle = <TDefs extends ClientDefs, const TSuspense extends b
             getSnapshot,
             getSnapshot,
             selector as (other: readonly Id<UserInfo<TDefs["io"], TPresence>>[]) => TValue,
-            hookOptions?.isEqual ??
-                ((a, b) => {
-                    /**
-                     * !HACK
-                     * @description Assume the return type will always be an array when this occurs
-                     * and do a shallow comparison instead like how standard React dependency
-                     * arrays work. This is for performance's sake and may lead to bugs if the
-                     * selector doesn't always return an array
-                     * @date June 22, 2024
-                     */
-                    if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) {
-                        return shallowArrayEqual(a, b);
-                    }
-
-                    return fastDeepEqual(a, b);
-                }),
+            hookOptions?.isEqual ?? fastDeepEqual,
         );
     };
 

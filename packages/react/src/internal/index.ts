@@ -4,4 +4,4 @@ export {
     useRerender,
     useSyncExternalStoreWithSelector,
 } from "./hooks";
-export { getStorageReady, identity, participantKindsKey, shallowArrayEqual } from "./utils";
+export { getStorageReady, identity, participantKindsKey } from "./utils";
