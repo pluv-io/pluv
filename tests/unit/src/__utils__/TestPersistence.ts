@@ -1,8 +1,9 @@
-import type { StorageHistoryCursor } from "@pluv/io";
+import type { StorageEditRecord, StorageHistoryCursor } from "@pluv/io";
 import { AbstractPersistence } from "@pluv/io";
 import type { JsonObject } from "@pluv/types";
 
 export class TestPersistence extends AbstractPersistence {
+    private readonly _edits = new Map<string, Map<number, StorageEditRecord>>();
     private readonly _histories = new Map<string, StorageHistoryCursor>();
     private readonly _storage = new Map<string, string>();
     private readonly _users = new Map<string, Map<string, JsonObject | null>>();
@@ -66,6 +67,81 @@ export class TestPersistence extends AbstractPersistence {
 
     public setStorageState(room: string, state: string): Promise<void> {
         this._storage.set(room, state);
+
+        return Promise.resolve();
+    }
+
+    public async appendStorageEdits(
+        room: string,
+        cursor: StorageHistoryCursor,
+        rows: readonly StorageEditRecord[],
+    ): Promise<void> {
+        const priorCursor = this._histories.get(room);
+        const priorRows = this._edits.get(room);
+        const next = new Map(priorRows);
+
+        for (const row of rows) {
+            next.set(row.seq, this.readStorageEdit(JSON.stringify(row)));
+        }
+
+        this._edits.set(room, next);
+
+        try {
+            await this.setStorageHistory(room, cursor);
+        } catch (error) {
+            const landed = this._histories.get(room);
+            const kept = landed?.seq === cursor.seq && landed.baseRecorded === cursor.baseRecorded;
+
+            if (!kept) {
+                if (priorCursor) this._histories.set(room, priorCursor);
+                else this._histories.delete(room);
+
+                if (priorRows) this._edits.set(room, priorRows);
+                else this._edits.delete(room);
+            }
+
+            throw error;
+        }
+    }
+
+    public listStorageEdits(room: string): Promise<StorageEditRecord[]> {
+        const rows = [...(this._edits.get(room)?.values() ?? [])].toSorted(
+            (left, right) => left.seq - right.seq,
+        );
+
+        return Promise.resolve(rows.map((row) => this.readStorageEdit(JSON.stringify(row))));
+    }
+
+    public acceptStorageEdits(room: string, seqs: readonly number[]): Promise<void> {
+        const rows = this._edits.get(room);
+
+        if (!rows) return Promise.resolve();
+
+        for (const seq of seqs) {
+            const row = rows.get(seq);
+
+            if (row) rows.set(seq, { ...row, accepted: true });
+        }
+
+        return Promise.resolve();
+    }
+
+    public deleteAcceptedStorageEdits(room: string, throughSeq: number): Promise<void> {
+        const rows = this._edits.get(room);
+
+        if (!rows) return Promise.resolve();
+
+        for (const [seq, row] of rows) {
+            if (row.accepted && seq <= throughSeq) rows.delete(seq);
+        }
+
+        if (rows.size === 0) this._edits.delete(room);
+
+        return Promise.resolve();
+    }
+
+    public deleteStorageEdits(room: string): Promise<void> {
+        this._edits.delete(room);
 
         return Promise.resolve();
     }

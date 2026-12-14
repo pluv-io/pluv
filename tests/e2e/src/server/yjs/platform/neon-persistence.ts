@@ -1,5 +1,5 @@
 import { AbstractPersistence } from "@pluv/io";
-import type { StorageHistoryCursor } from "@pluv/io";
+import type { StorageEditRecord, StorageHistoryCursor } from "@pluv/io";
 import { PersistenceCloudflareTransactionalStorage } from "@pluv/persistence-cloudflare-transactional-storage";
 import type { JsonObject } from "@pluv/types";
 import { isPlatformDatabaseRoom, readDatabaseUrl } from "../../../db/neon";
@@ -64,6 +64,30 @@ export class NeonRoomPersistence extends AbstractPersistence {
 
     public setStorageHistory(room: string, cursor: StorageHistoryCursor): Promise<void> {
         return this.#users().setStorageHistory(room, cursor);
+    }
+
+    public appendStorageEdits(
+        room: string,
+        cursor: StorageHistoryCursor,
+        rows: readonly StorageEditRecord[],
+    ): Promise<void> {
+        return this.#users().appendStorageEdits(room, cursor, rows);
+    }
+
+    public listStorageEdits(room: string): Promise<StorageEditRecord[]> {
+        return this.#users().listStorageEdits(room);
+    }
+
+    public acceptStorageEdits(room: string, seqs: readonly number[]): Promise<void> {
+        return this.#users().acceptStorageEdits(room, seqs);
+    }
+
+    public deleteAcceptedStorageEdits(room: string, throughSeq: number): Promise<void> {
+        return this.#users().deleteAcceptedStorageEdits(room, throughSeq);
+    }
+
+    public deleteStorageEdits(room: string): Promise<void> {
+        return this.#users().deleteStorageEdits(room);
     }
 
     public setStorageState(room: string, state: string): Promise<void> {

@@ -32,6 +32,86 @@ describe("PersistenceRedis", () => {
         await expect(persistence.getStorageHistory("other-room")).resolves.toBeNull();
     });
 
+    it("keeps edit rows with the history cursor until they are deleted", async () => {
+        const strings = new Map<string, string>();
+        const hashes = new Map<string, Map<string, string>>();
+        const client = {
+            del: (key: string) => {
+                strings.delete(key);
+                hashes.delete(key);
+
+                return Promise.resolve(1);
+            },
+            get: (key: string) => Promise.resolve(strings.get(key) ?? null),
+            hdel: (key: string, ...fields: string[]) => {
+                const hash = hashes.get(key);
+
+                for (const field of fields) hash?.delete(field);
+
+                return Promise.resolve(fields.length);
+            },
+            hgetall: (key: string) => Promise.resolve(Object.fromEntries(hashes.get(key) ?? [])),
+            hset: (key: string, field: string, value: string) => {
+                const hash = hashes.get(key) ?? new Map<string, string>();
+
+                hash.set(field, value);
+                hashes.set(key, hash);
+
+                return Promise.resolve(1);
+            },
+            multi: () => {
+                const ops: (() => Promise<unknown>)[] = [];
+                const chain = {
+                    exec: () => Promise.all(ops.map((op) => op())).then(() => []),
+                    hset: (key: string, field: string, value: string) => {
+                        ops.push(() => client.hset(key, field, value));
+
+                        return chain;
+                    },
+                    set: (key: string, value: string) => {
+                        ops.push(() => client.set(key, value));
+
+                        return chain;
+                    },
+                };
+
+                return chain;
+            },
+            set: (key: string, value: string) => {
+                strings.set(key, value);
+
+                return Promise.resolve("OK");
+            },
+        } as unknown as RedisClient;
+        const persistence = open(client);
+        const cursor = { baseRecorded: true, seq: 1 };
+        const row = {
+            accepted: false,
+            kind: "base" as const,
+            operator: null,
+            procedure: null,
+            seq: 1,
+            stateVector: "vector",
+            update: "document",
+            user: null,
+            version: [] as const,
+        };
+
+        await persistence.appendStorageEdits(ROOM_ID, cursor, [row]);
+
+        await expect(persistence.getStorageHistory(ROOM_ID)).resolves.toEqual(cursor);
+        await expect(persistence.listStorageEdits(ROOM_ID)).resolves.toEqual([row]);
+
+        await persistence.acceptStorageEdits(ROOM_ID, [1]);
+        await expect(persistence.listStorageEdits(ROOM_ID)).resolves.toEqual([
+            { ...row, accepted: true },
+        ]);
+
+        await persistence.deleteAcceptedStorageEdits(ROOM_ID, 1);
+        await expect(persistence.listStorageEdits(ROOM_ID)).resolves.toEqual([]);
+        await expect(persistence.getStorageHistory(ROOM_ID)).resolves.toEqual(cursor);
+    });
+
     it("fails a history read when the stored value is not a cursor", async () => {
         const { client, store } = memoryClient();
         const persistence = open(client);

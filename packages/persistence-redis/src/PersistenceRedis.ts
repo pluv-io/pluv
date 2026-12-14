@@ -1,5 +1,5 @@
 import { AbstractPersistence } from "@pluv/io";
-import type { StorageHistoryCursor } from "@pluv/io";
+import type { StorageEditRecord, StorageHistoryCursor } from "@pluv/io";
 import type { JsonObject } from "@pluv/types";
 import type { Cluster, Redis } from "ioredis";
 import { partitionByLength } from "./utils";
@@ -153,6 +153,96 @@ export class PersistenceRedis extends AbstractPersistence {
         await this._client.set(this._getRoomStorageKey(room), state);
     }
 
+    public async appendStorageEdits(
+        room: string,
+        cursor: StorageHistoryCursor,
+        rows: readonly StorageEditRecord[],
+    ): Promise<void> {
+        if (!this._initialized) return;
+
+        await this._initialized;
+
+        const multi = this._client.multi();
+
+        for (const row of rows) {
+            multi.hset(this._getRoomEditsKey(room), String(row.seq), JSON.stringify(row));
+        }
+
+        multi.set(this._getRoomHistoryKey(room), JSON.stringify(cursor));
+
+        const result = await multi.exec();
+
+        if (!result) throw new Error("Storage edit write was discarded.");
+    }
+
+    public async listStorageEdits(room: string): Promise<StorageEditRecord[]> {
+        if (!this._initialized) return [];
+
+        await this._initialized;
+
+        const data = (await this._client.hgetall(this._getRoomEditsKey(room))) ?? {};
+
+        return Object.values(data)
+            .map((raw) => this.readStorageEdit(raw))
+            .toSorted((left, right) => left.seq - right.seq);
+    }
+
+    public async acceptStorageEdits(room: string, seqs: readonly number[]): Promise<void> {
+        if (!this._initialized || seqs.length === 0) return;
+
+        await this._initialized;
+
+        const key = this._getRoomEditsKey(room);
+        const data = (await this._client.hgetall(key)) ?? {};
+        const multi = this._client.multi();
+        let writes = 0;
+
+        for (const seq of seqs) {
+            const raw = data[String(seq)];
+
+            if (!raw) continue;
+
+            const record = this.readStorageEdit(raw);
+
+            multi.hset(key, String(seq), JSON.stringify({ ...record, accepted: true }));
+            writes += 1;
+        }
+
+        if (writes === 0) return;
+
+        const result = await multi.exec();
+
+        if (!result) throw new Error("Storage edit write was discarded.");
+    }
+
+    public async deleteAcceptedStorageEdits(room: string, throughSeq: number): Promise<void> {
+        if (!this._initialized) return;
+
+        await this._initialized;
+
+        const key = this._getRoomEditsKey(room);
+        const data = (await this._client.hgetall(key)) ?? {};
+        const fields = Object.entries(data)
+            .filter(([field, raw]) => {
+                const seq = Number(field);
+
+                return seq <= throughSeq && this.readStorageEdit(raw).accepted;
+            })
+            .map(([field]) => field);
+
+        if (fields.length === 0) return;
+
+        await this._client.hdel(key, ...fields);
+    }
+
+    public async deleteStorageEdits(room: string): Promise<void> {
+        if (!this._initialized) return;
+
+        await this._initialized;
+
+        await this._client.del(this._getRoomEditsKey(room));
+    }
+
     public async getUser(room: string, connectionId: string): Promise<JsonObject | null> {
         if (!this._initialized) return null;
 
@@ -206,6 +296,10 @@ export class PersistenceRedis extends AbstractPersistence {
 
     private _getClusterKey(key: string): string {
         return `${HASH_TAG}${key}`;
+    }
+
+    private _getRoomEditsKey(room: string): string {
+        return this._getClusterKey(`room_storage_edits${DELIMITER}${room}`);
     }
 
     private _getRoomHistoryKey(room: string): string {

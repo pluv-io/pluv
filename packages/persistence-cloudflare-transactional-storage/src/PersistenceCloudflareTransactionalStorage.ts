@@ -1,11 +1,18 @@
 import { AbstractPersistence } from "@pluv/io";
-import type { StorageHistoryCursor } from "@pluv/io";
+import type { StorageEditRecord, StorageHistoryCursor } from "@pluv/io";
 import type { JsonObject } from "@pluv/types";
-import { castNumber, sql } from "./utils";
+import { castNumber, chunk, sql } from "./utils";
 
+const SQLITE_EDITS_TABLE = "__pluv_storage_edits";
 const SQLITE_HISTORY_TABLE = "__pluv_storage_history";
 const SQLITE_STORAGE_TABLE = "__pluv_storage";
 const SQLITE_USER_TABLE = "__pluv_user";
+
+/** One statement accepts at most this many bound parameters. */
+const SQLITE_MAX_BOUND_PARAMETERS = 100;
+const EDIT_ROW_BINDS = 4;
+const EDIT_INSERT_CHUNK = Math.floor(SQLITE_MAX_BOUND_PARAMETERS / EDIT_ROW_BINDS);
+const EDIT_ACCEPT_CHUNK = SQLITE_MAX_BOUND_PARAMETERS - 1;
 
 type PersistenceCloudflareTransactionalStorageInit = {
     _initialized?: Promise<true> | null;
@@ -247,6 +254,13 @@ export class PersistenceCloudflareTransactionalStorage extends AbstractPersisten
 
         const initialized = (async () => {
             state.storage.sql.exec(sql`
+                CREATE TABLE IF NOT EXISTS ${SQLITE_EDITS_TABLE}(
+                    room TEXT NOT NULL,
+                    seq INTEGER NOT NULL,
+                    accepted INTEGER NOT NULL,
+                    data TEXT NOT NULL,
+                    PRIMARY KEY (room, seq)
+                );
                 CREATE TABLE IF NOT EXISTS ${SQLITE_HISTORY_TABLE}(
                     room TEXT PRIMARY KEY,
                     seq INTEGER NOT NULL,
@@ -271,6 +285,139 @@ export class PersistenceCloudflareTransactionalStorage extends AbstractPersisten
             _initialized: initialized,
             _state: state,
         }) as typeof this;
+    }
+
+    public async appendStorageEdits(
+        room: string,
+        cursor: StorageHistoryCursor,
+        rows: readonly StorageEditRecord[],
+    ): Promise<void> {
+        if (!this._initialized) return;
+        if (!this._state) return;
+
+        await this._initialized;
+
+        const state = this._state;
+
+        this._transaction(() => {
+            for (const batch of chunk(rows, EDIT_INSERT_CHUNK)) {
+                const values = batch.map(() => "(?, ?, ?, ?)").join(", ");
+                const binds = batch.flatMap((row) => [
+                    room,
+                    row.seq,
+                    row.accepted ? 1 : 0,
+                    JSON.stringify(row),
+                ]);
+
+                state.storage.sql.exec(
+                    sql`
+                        INSERT INTO ${SQLITE_EDITS_TABLE}(room, seq, accepted, data)
+                        VALUES ${values}
+                        ON CONFLICT(room, seq) DO UPDATE SET
+                            accepted = excluded.accepted,
+                            data = excluded.data;
+                    `,
+                    ...binds,
+                );
+            }
+
+            state.storage.sql.exec(
+                sql`
+                    INSERT INTO ${SQLITE_HISTORY_TABLE}(room, seq, base_recorded) VALUES (?, ?, ?)
+                    ON CONFLICT(room) DO UPDATE SET
+                        seq = excluded.seq,
+                        base_recorded = excluded.base_recorded;
+                `,
+                room,
+                cursor.seq,
+                cursor.baseRecorded ? 1 : 0,
+            );
+        });
+    }
+
+    public async listStorageEdits(room: string): Promise<StorageEditRecord[]> {
+        if (!this._initialized) return [];
+        if (!this._state) return [];
+
+        await this._initialized;
+
+        const cursor = this._state.storage.sql.exec<{
+            accepted: number;
+            data: string;
+            seq: number;
+        }>(
+            sql`
+                SELECT seq, accepted, data
+                FROM ${SQLITE_EDITS_TABLE}
+                WHERE room = ?
+                ORDER BY seq ASC;
+            `,
+            room,
+        );
+
+        return cursor.toArray().map((row) => {
+            const record = this.readStorageEdit(row.data);
+
+            record.accepted = castNumber(row.accepted) !== 0;
+
+            return record;
+        });
+    }
+
+    public async acceptStorageEdits(room: string, seqs: readonly number[]): Promise<void> {
+        if (!this._initialized || seqs.length === 0) return;
+        if (!this._state) return;
+
+        await this._initialized;
+
+        const state = this._state;
+
+        this._transaction(() => {
+            for (const batch of chunk(seqs, EDIT_ACCEPT_CHUNK)) {
+                const marks = batch.map(() => "?").join(", ");
+
+                state.storage.sql.exec(
+                    sql`
+                        UPDATE ${SQLITE_EDITS_TABLE}
+                        SET accepted = 1
+                        WHERE room = ? AND seq IN (${marks});
+                    `,
+                    room,
+                    ...batch,
+                );
+            }
+        });
+    }
+
+    public async deleteAcceptedStorageEdits(room: string, throughSeq: number): Promise<void> {
+        if (!this._initialized) return;
+        if (!this._state) return;
+
+        await this._initialized;
+
+        this._state.storage.sql.exec(
+            sql`
+                DELETE FROM ${SQLITE_EDITS_TABLE}
+                WHERE room = ? AND accepted = 1 AND seq <= ?;
+            `,
+            room,
+            throughSeq,
+        );
+    }
+
+    public async deleteStorageEdits(room: string): Promise<void> {
+        if (!this._initialized) return;
+        if (!this._state) return;
+
+        await this._initialized;
+
+        this._state.storage.sql.exec(
+            sql`
+                DELETE FROM ${SQLITE_EDITS_TABLE}
+                WHERE room = ?;
+            `,
+            room,
+        );
     }
 
     public async setStorageHistory(room: string, cursor: StorageHistoryCursor): Promise<void> {
@@ -306,5 +453,19 @@ export class PersistenceCloudflareTransactionalStorage extends AbstractPersisten
             room,
             state,
         );
+    }
+
+    private _transaction(run: () => void): void {
+        const storage = this._state?.storage as {
+            transactionSync?: (fn: () => void) => void;
+        };
+
+        if (typeof storage?.transactionSync === "function") {
+            storage.transactionSync(run);
+
+            return;
+        }
+
+        run();
     }
 }

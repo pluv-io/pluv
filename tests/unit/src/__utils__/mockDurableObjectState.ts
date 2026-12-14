@@ -23,11 +23,77 @@ const emptyResult = (): SqlResult => ({
  * Shared across `platform()` calls the way isolate hibernation reuses DO storage.
  */
 export const createMockDurableObjectState = (options?: { failHistoryRead?: boolean }): any => {
+    const edits = new Map<string, Map<number, { accepted: number; data: string }>>();
     const histories = new Map<string, { base_recorded: number; seq: number }>();
     const storage = new Map<string, string>();
 
     const exec = (query: string, ...binds: unknown[]): SqlResult => {
         if (query.includes("CREATE TABLE")) return emptyResult();
+
+        if (query.includes("__pluv_storage_edits")) {
+            const room = String(binds[0]);
+
+            if (query.includes("INSERT INTO")) {
+                for (let index = 0; index < binds.length; index += 4) {
+                    const rowRoom = String(binds[index]);
+                    const bucket = edits.get(rowRoom) ?? new Map();
+
+                    bucket.set(Number(binds[index + 1]), {
+                        accepted: Number(binds[index + 2]),
+                        data: String(binds[index + 3]),
+                    });
+                    edits.set(rowRoom, bucket);
+                }
+
+                return emptyResult();
+            }
+
+            if (query.includes("UPDATE")) {
+                const bucket = edits.get(room);
+
+                for (const seq of binds.slice(1)) {
+                    const row = bucket?.get(Number(seq));
+
+                    if (row) row.accepted = 1;
+                }
+
+                return emptyResult();
+            }
+
+            if (query.includes("DELETE") && query.includes("accepted")) {
+                const through = Number(binds[1]);
+                const bucket = edits.get(room);
+
+                if (bucket) {
+                    for (const [seq, row] of bucket) {
+                        if (row.accepted === 1 && seq <= through) bucket.delete(seq);
+                    }
+                }
+
+                return emptyResult();
+            }
+
+            if (query.includes("DELETE")) {
+                edits.delete(room);
+
+                return emptyResult();
+            }
+
+            const rows = [...(edits.get(room)?.entries() ?? [])]
+                .toSorted((left, right) => left[0] - right[0])
+                .map(([seq, row]) => ({ accepted: row.accepted, data: row.data, seq }));
+
+            return {
+                one: () => {
+                    const row = rows[0];
+
+                    if (!row) throw new Error("No rows");
+
+                    return row;
+                },
+                toArray: () => rows,
+            };
+        }
 
         if (query.includes("SELECT COUNT(*)")) {
             const room = String(binds[0]);
@@ -93,6 +159,9 @@ export const createMockDurableObjectState = (options?: { failHistoryRead?: boole
     return {
         storage: {
             sql: { exec },
+            transactionSync: (fn: () => void) => {
+                fn();
+            },
         },
         acceptWebSocket: () => undefined,
         getWebSockets: () => [],
