@@ -15,7 +15,7 @@ export type PluvPlatformConfig = AbstractPlatformConfig<PluvRoomContext> & {
 
 const hasSql = (state: PluvRoomState | undefined): boolean => !!state?.storage?.sql;
 
-export class PluvPlatform extends AbstractPlatform<PluvWebSocket, {}, PluvRoomContext> {
+export class PluvPlatform extends AbstractPlatform<PluvWebSocket, {}, PluvRoomContext, void> {
     public readonly id = crypto.randomUUID();
     public readonly _name = "platformPluv";
 
@@ -52,14 +52,17 @@ export class PluvPlatform extends AbstractPlatform<PluvWebSocket, {}, PluvRoomCo
     }
 
     public getWebSockets(): readonly PluvSocket[] {
-        return this._roomContext?.sessions ?? [];
+        return [];
+    }
+
+    public override getContextArgs(): [] {
+        return [];
     }
 
     public initialize(config: AbstractPlatformConfig<PluvRoomContext>): this {
         const provided = config.roomContext;
         const roomContext: PluvRoomContext = {
             env: provided?.env ?? {},
-            ...(provided?.sessions ? { sessions: provided.sessions } : {}),
             state: provided?.state ?? {},
         };
         if (!this._persistenceProvided && !hasSql(roomContext.state)) {

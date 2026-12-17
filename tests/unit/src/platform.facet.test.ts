@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { json } from "@pluv/crdt/schema";
 import { y } from "@pluv/crdt-yjs/schema";
-import type { PluvIOLimits, RoomEffects, SessionRoom } from "@pluv/io";
+import type { PluvContext, PluvIOLimits, RoomEffects, SessionRoom } from "@pluv/io";
 import { createIO, deferredResult, isSuspended, manageSessions } from "@pluv/io";
 import { loadUserFacet } from "@pluv/platform/load-user-facet";
-import { platformPluv, type PluvSocket, RoomFacet } from "@pluv/platform";
+import { platformPluv, type PluvPlatform, type PluvSocket, RoomFacet } from "@pluv/platform";
 import { createTreaty } from "@pluv/treaty";
 import type { JsonObject, TreatyLike } from "@pluv/types";
 import { applyUpdate, Doc as YDoc } from "yjs";
@@ -475,6 +475,51 @@ const host = (options?: {
 };
 
 describe("@pluv/platform", () => {
+    it("calls the hosted context callback with no arguments", async () => {
+        const calls: unknown[][] = [];
+        let loaded = false;
+        const io = createIO()
+            .platform(platformPluv({ persistence: new TestPersistence() }))
+            .config({
+                secret: "secret",
+                treaty: createTreaty({
+                    storage: y.schema({ content: y.yText() }),
+                    user: z.object({ id: z.string() }),
+                }),
+                context: (...args: unknown[]) => {
+                    calls.push(args);
+
+                    return { ready: true };
+                },
+            });
+
+        io.server({
+            getInitialStorage: () => {
+                loaded = true;
+
+                return null;
+            },
+        }).createRoom("hosted-context", { state: {} });
+
+        await vi.waitFor(() => {
+            expect(loaded).toBe(true);
+        });
+        expect(calls).toEqual([[]]);
+    });
+
+    it("types the hosted context callback with no arguments", () => {
+        const hosted: PluvContext<PluvPlatform, { ready: boolean }> = () => ({ ready: true });
+
+        expect(hosted()).toEqual({ ready: true });
+
+        // @ts-expect-error hosted context takes no arguments
+        const withRoom: PluvContext<PluvPlatform, { ready: boolean }> = (_room: {
+            env?: Record<string, unknown>;
+        }) => ({ ready: true });
+
+        void withRoom;
+    });
+
     it("keeps cloudflare:workers off the end-user entry", () => {
         const entry = [
             "src/index.ts",
@@ -512,9 +557,9 @@ describe("@pluv/platform", () => {
         }).toThrow(/waitUntil/i);
     });
 
-    it("returns the session snapshot and does not read durable object sockets", async () => {
+    it("does not read durable object sockets", async () => {
         let readSockets = false;
-        const sessions: PluvSocket[] = [{ id: "socket-1", lastPing: 5 }];
+        const socketSource: PluvSocket = { id: "socket-1", lastPing: 5 };
         const state = {
             waitUntil(promise: Promise<unknown>) {
                 void promise;
@@ -526,15 +571,12 @@ describe("@pluv/platform", () => {
             },
         };
         const platform = platformPluv({ persistence: new TestPersistence() })().initialize({
-            roomContext: {
-                sessions,
-                state,
-            },
+            roomContext: { state },
         });
 
-        const socket = platform.convertWebSocket(sessions[0]!, { room: "facet-room" });
+        const socket = platform.convertWebSocket(socketSource, { room: "facet-room" });
 
-        expect(platform.getWebSockets()).toBe(sessions);
+        expect(platform.getWebSockets()).toEqual([]);
         expect(platform.getLastPing(socket)).toBe(5);
         expect(readSockets).toBe(false);
         await expect(platform.acceptWebSocket(undefined as never)).rejects.toThrow(

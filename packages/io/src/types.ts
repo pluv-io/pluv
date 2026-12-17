@@ -18,10 +18,10 @@ import type {
 } from "@pluv/types";
 import type {
     AbstractPlatform,
+    InferContextArgsType,
     InferInitContextType,
     InferPlatformWebSocketSource,
     InferPlatformWebSocketType,
-    InferRoomContextType,
 } from "./AbstractPlatform";
 import type { AbstractWebSocket } from "./AbstractWebSocket";
 import type { AbstractPersistence } from "./AbstractPersistence";
@@ -31,9 +31,14 @@ import type { DeferredResult } from "./roomEffects";
 
 export type { DeferredResult };
 
-export type PluvContext<TPlatform extends AbstractPlatform, TContext extends Record<string, any>> =
+export type PluvContext<
+    TPlatform extends AbstractPlatform<any, any, any, any>,
+    TContext extends Record<string, any>,
+> =
     | MaybePromise<TContext>
-    | ((params: InferRoomContextType<TPlatform>) => MaybePromise<TContext>);
+    | ([InferContextArgsType<TPlatform>] extends [void]
+          ? () => MaybePromise<TContext>
+          : (params: InferContextArgsType<TPlatform>) => MaybePromise<TContext>);
 
 export type EventResolverKind = "broadcast" | "self";
 
@@ -145,7 +150,7 @@ export type ResolvedPluvIOAuthorize<TUser extends BaseUser = any> = {
 };
 
 export type PluvIOSecret<
-    TPlatform extends AbstractPlatform<any, any> = AbstractPlatform<any, any>,
+    TPlatform extends AbstractPlatform<any, any, any, any> = AbstractPlatform<any, any, any, any>,
 > = string | ((context: InferInitContextType<TPlatform>) => string);
 
 export interface PluvIOLimits {
@@ -302,7 +307,7 @@ export type IOUserDisconnectedEvent<T extends IODefs = IODefs> = IORoomListenerE
     user?: InferTreatyUser<T["treaty"]>;
 };
 
-export type WebSocketType<TPlatform extends AbstractPlatform> =
+export type WebSocketType<TPlatform extends AbstractPlatform<any, any, any, any>> =
     | InferPlatformWebSocketType<TPlatform>
     | InferPlatformWebSocketSource<TPlatform>;
 
@@ -387,7 +392,7 @@ export interface RoomRegisterResult<T extends IODefs = IODefs> {
 export type Suspended = { readonly $suspended: true };
 
 export type WebSocketRegisterConfig<
-    TPlatform extends AbstractPlatform<any> = AbstractPlatform<any>,
+    TPlatform extends AbstractPlatform<any, any, any, any> = AbstractPlatform<any, any, any, any>,
 > = {
     token?: string | null;
 } & InferInitContextType<TPlatform>;

@@ -11,7 +11,7 @@ description: "API reference for @pluv/io: create server instances, procedures, r
 
 - `treaty` — the shared treaty
 - `secret` — a string, or `(init) => string`. `init` is `{ request }` on Node and `{ env, request }` on Cloudflare
-- `context` — a value, or a function of the room context (`{ env, state }` on Cloudflare). Listeners on `io.server()` receive it
+- `context` — a value, or a function. Cloudflare passes the room context (`{ env, state }`). The hosted platform passes no arguments; read environment variables from `process.env`. Listeners on `io.server()` receive it
 - `debug` — `boolean`
 - `limits`
   - `maxConnections` — live sockets in a room. Default `256`

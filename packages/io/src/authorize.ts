@@ -19,7 +19,7 @@ export interface JWT<TUser extends BaseUser> {
     user: TUser;
 }
 
-type JWTEncodeBase<TPlatform extends AbstractPlatform<any, any>> = {
+type JWTEncodeBase<TPlatform extends AbstractPlatform<any, any, any, any>> = {
     /**
      * Token lifetime in milliseconds. Converted to whole seconds for JWT `exp`.
      * @default 60_000
@@ -49,15 +49,15 @@ type JwtTokenIdentity<TUser extends BaseUser> =
 
 export type CreateUserTokenParams<
     TUser extends BaseUser,
-    TPlatform extends AbstractPlatform<any, any>,
+    TPlatform extends AbstractPlatform<any, any, any, any>,
 > = JWTEncodeBase<TPlatform> & OccupantTokenIdentity<TUser>;
 
-export type CreateOperatorTokenParams<TPlatform extends AbstractPlatform<any, any>> =
+export type CreateOperatorTokenParams<TPlatform extends AbstractPlatform<any, any, any, any>> =
     JWTEncodeBase<TPlatform> & OperatorTokenIdentity;
 
 export type CreateTokenParams<
     TUser extends BaseUser,
-    TPlatform extends AbstractPlatform<any, any>,
+    TPlatform extends AbstractPlatform<any, any, any, any>,
 > = CreateUserTokenParams<TUser, TPlatform> | CreateOperatorTokenParams<TPlatform>;
 
 /** Identity fields for minting a token, without platform init context. */
@@ -68,7 +68,7 @@ export type CreateTokenIdentity<TUser extends BaseUser> = {
 
 export type JWTEncodeParams<
     TUser extends BaseUser,
-    TPlatform extends AbstractPlatform<any, any>,
+    TPlatform extends AbstractPlatform<any, any, any, any>,
 > = JWTEncodeBase<TPlatform> & JwtTokenIdentity<TUser>;
 
 export const isOperatorToken = <T extends { kind?: ParticipantKind | undefined }>(
@@ -78,13 +78,13 @@ export const isOperatorToken = <T extends { kind?: ParticipantKind | undefined }
 };
 
 export interface AuthorizeParams {
-    platform: AbstractPlatform<any, any>;
+    platform: AbstractPlatform<any, any, any, any>;
     secret: string;
 }
 
 export interface AuthorizeModule {
     decode: <TUser extends BaseUser>(jwt: string) => Promise<JWT<TUser> | null>;
-    encode: <TUser extends BaseUser, TPlatform extends AbstractPlatform<any, any>>(
+    encode: <TUser extends BaseUser, TPlatform extends AbstractPlatform<any, any, any, any>>(
         params: JWTEncodeParams<TUser, TPlatform>,
     ) => Promise<string>;
 }
@@ -132,7 +132,10 @@ const resolveJwtIdentity = <TUser extends BaseUser>(
 export const authorize = (params: AuthorizeParams) => {
     const { platform, secret } = params;
 
-    const encode = async <TUser extends BaseUser, TPlatform extends AbstractPlatform<any, any>>(
+    const encode = async <
+        TUser extends BaseUser,
+        TPlatform extends AbstractPlatform<any, any, any, any>,
+    >(
         encodeParams: JWTEncodeParams<TUser, TPlatform>,
     ): Promise<string> => {
         const { maxAge = DEFAULT_MAX_AGE_MS } = encodeParams as JWTEncodeBase<TPlatform>;

@@ -17,7 +17,6 @@ export type PluvRoomState = {
 
 export type PluvRoomContext = {
     env?: Record<string, unknown>;
-    sessions?: PluvSocket[];
     state?: PluvRoomState;
 };
 

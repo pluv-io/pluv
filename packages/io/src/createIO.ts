@@ -4,7 +4,7 @@ import { PluvIO } from "./PluvIO";
 import type { PluvContext, PluvIOLimits, PluvIOSecret } from "./types";
 
 export type IOConfigParams<
-    TPlatform extends AbstractPlatform<any> = AbstractPlatform<any>,
+    TPlatform extends AbstractPlatform<any, any, any, any> = AbstractPlatform<any, any, any, any>,
     TTreaty extends TreatyLike = TreatyLike,
     TContext extends Record<string, any> = {},
 > = {
@@ -15,11 +15,12 @@ export type IOConfigParams<
     treaty: TTreaty;
 };
 
-export type IOPlatformFactory<TPlatform extends AbstractPlatform<any> = AbstractPlatform<any>> =
-    () => TPlatform;
+export type IOPlatformFactory<
+    TPlatform extends AbstractPlatform<any, any, any, any> = AbstractPlatform<any, any, any, any>,
+> = () => TPlatform;
 
 type ConfiguredIODefs<
-    TPlatform extends AbstractPlatform<any>,
+    TPlatform extends AbstractPlatform<any, any, any, any>,
     TTreaty extends TreatyLike,
     TContext extends Record<string, any>,
 > = {
@@ -29,20 +30,20 @@ type ConfiguredIODefs<
     events: {};
 };
 
-export interface IOConfigBuilder<TPlatform extends AbstractPlatform<any>> {
+export interface IOConfigBuilder<TPlatform extends AbstractPlatform<any, any, any, any>> {
     config: <TTreaty extends TreatyLike, TContext extends Record<string, any> = {}>(
         params: IOConfigParams<TPlatform, TTreaty, TContext>,
     ) => PluvIO<ConfiguredIODefs<TPlatform, TTreaty, TContext>>;
 }
 
 export interface IOPlatformBuilder {
-    platform: <TPlatform extends AbstractPlatform<any>>(
+    platform: <TPlatform extends AbstractPlatform<any, any, any, any>>(
         platform: IOPlatformFactory<TPlatform>,
     ) => IOConfigBuilder<TPlatform>;
 }
 
 export const createIO = (): IOPlatformBuilder => ({
-    platform: <TPlatform extends AbstractPlatform<any>>(
+    platform: <TPlatform extends AbstractPlatform<any, any, any, any>>(
         platform: IOPlatformFactory<TPlatform>,
     ) => ({
         config: <TTreaty extends TreatyLike, TContext extends Record<string, any> = {}>(

@@ -14,7 +14,6 @@ export const io = createIO()
         secret: PLUV_AUTH_SECRET,
         treaty,
         limits: { maxConnections: 8 },
-        context: ({ env }) => ({ env }),
     });
 
 const router = io.router({
@@ -33,10 +32,10 @@ const router = io.router({
 });
 
 export const ioServer = io.server({
-    getInitialStorage: async ({ context, room }) => {
+    getInitialStorage: async ({ room }) => {
         if (!isPlatformDatabaseRoom(room)) return null;
 
-        const url = readDatabaseUrl(context.env);
+        const url = readDatabaseUrl(process.env);
 
         if (!url) return null;
 
@@ -48,10 +47,10 @@ export const ioServer = io.server({
 
         return row?.storage ?? null;
     },
-    onStorageDestroyed: async ({ context, encodedState, room }) => {
+    onStorageDestroyed: async ({ encodedState, room }) => {
         if (!isPlatformDatabaseRoom(room)) return;
 
-        const url = readDatabaseUrl(context.env);
+        const url = readDatabaseUrl(process.env);
 
         if (!url) return;
 

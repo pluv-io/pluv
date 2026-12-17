@@ -7,19 +7,31 @@ import { PubSub } from "./PubSub";
 import type { ResolvedPluvIOAuthorize, WebSocketSerializedState } from "./types";
 import { oneLine } from "./utils";
 
-export type InferPlatformWebSocketType<TPlatform extends AbstractPlatform> =
-    TPlatform extends AbstractPlatform<infer IAbstractWebSocket> ? IAbstractWebSocket : never;
+export type InferPlatformWebSocketType<TPlatform extends AbstractPlatform<any, any, any, any>> =
+    TPlatform extends AbstractPlatform<infer IAbstractWebSocket, any, any, any>
+        ? IAbstractWebSocket
+        : never;
 
 export type InferPlatformWebSocketSource<TPlatform> =
-    TPlatform extends AbstractPlatform<infer IAbstractWebSocket>
+    TPlatform extends AbstractPlatform<infer IAbstractWebSocket, any, any, any>
         ? InferWebSocketSource<IAbstractWebSocket>
         : never;
 
-export type InferInitContextType<TPlatform extends AbstractPlatform> =
-    TPlatform extends AbstractPlatform<any, infer IInitContext> ? IInitContext : never;
+export type InferInitContextType<TPlatform extends AbstractPlatform<any, any, any, any>> =
+    TPlatform extends AbstractPlatform<any, infer IInitContext, any, any> ? IInitContext : never;
 
-export type InferRoomContextType<TPlatform extends AbstractPlatform> =
-    TPlatform extends AbstractPlatform<any, any, infer IRoomContext> ? IRoomContext : never;
+export type InferRoomContextType<TPlatform extends AbstractPlatform<any, any, any, any>> =
+    TPlatform extends AbstractPlatform<any, any, infer IRoomContext, any> ? IRoomContext : never;
+
+declare const contextArgs: unique symbol;
+
+/** Arguments for `.config({ context })`. `void` means the callback takes none. */
+export type InferContextArgsType<TPlatform extends AbstractPlatform<any, any, any, any>> =
+    TPlatform extends {
+        readonly [contextArgs]: infer IContextArgs;
+    }
+        ? IContextArgs
+        : never;
 
 export type AbstractPlatformConfig<TRoomContext extends Record<string, any> = {}> = {
     persistence?: AbstractPersistence;
@@ -35,12 +47,16 @@ export abstract class AbstractPlatform<
     TWebSocket extends AbstractWebSocket<any> = AbstractWebSocket<any>,
     TInitContext extends Record<string, any> = {},
     TRoomContext extends Record<string, any> = {},
+    TContextArgs = TRoomContext,
 > {
     protected readonly _initContext: TInitContext | undefined;
     protected readonly _roomContext: TRoomContext | undefined;
 
     private _initialized: boolean = false;
     private readonly _keptAlive = new Set<Promise<unknown>>();
+
+    /** @internal Callback arguments for `.config({ context })`. */
+    declare readonly [contextArgs]: TContextArgs;
 
     public persistence: AbstractPersistence;
     public pubSub: AbstractPubSub;
@@ -90,6 +106,11 @@ export abstract class AbstractPlatform<
         webSocket: AbstractWebSocket,
         state: WebSocketSerializedState,
     ): WebSocketSerializedState;
+
+    /** Arguments passed to `.config({ context })`. The hosted platform passes none. */
+    public getContextArgs(roomContext: TRoomContext): [] | [TRoomContext] {
+        return [roomContext];
+    }
 
     /**
      * Retain `promise` until it settles. Cloudflare uses this to keep the isolate awake.
