@@ -312,17 +312,19 @@ describe("IORoom storage edits for Loro", () => {
         expect(edit?.version).toEqual(endClocks(edit?.update ?? ""));
     });
 
-    it("does not resend a batch when the listener throws, and the next edit has a higher seq", async () => {
+    it("sends a thrown batch again with the same seq, and the next edit takes the next seq", async () => {
         const batches: Edit[][] = [];
         const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const { first, second } = pair();
         let thrown = false;
+        let thrownUpdate = "";
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
             onStorageEdits: (event) => {
                 if (!thrown) {
                     thrown = true;
+                    thrownUpdate = event.changes[0]?.update ?? "";
                     throw new Error("listener failed");
                 }
 
@@ -341,10 +343,80 @@ describe("IORoom storage edits for Loro", () => {
 
         const changes = batches.flat();
 
-        expect(changes).toHaveLength(1);
-        expect(changes[0]?.kind).toBe("edit");
-        expect(changes[0]?.seq).toBe(2);
-        expect(textFrom([first, changes[0]?.update ?? ""])).toBe("first second");
+        expect(thrown).toBe(true);
+        expect(changes.map((change) => change.seq)).toEqual([1, 2]);
+        expect(changes.map((change) => change.kind)).toEqual(["edit", "edit"]);
+        expect(changes[0]?.update).toBe(thrownUpdate);
+        expect(textFrom(changes.map((change) => change.update))).toBe("first second");
+        errors.mockRestore();
+    });
+
+    it("keeps an accepted edit the restored snapshot does not contain", async () => {
+        const batches: Edit[][] = [];
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const seed = incremental((doc) => {
+            doc.getText("content").insert(0, "hi");
+        });
+        const persistence = new (class extends TestPersistence {
+            public allowSnapshot = true;
+
+            public override setStorageState(room: string, state: string): Promise<void> {
+                if (!this.allowSnapshot) return Promise.reject(new Error("snapshot blocked"));
+
+                return super.setStorageState(room, state);
+            }
+        })();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const roomId = "storage-edits-loro-older-snapshot";
+        const room = manageSessions(server.createRoom(roomId));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket, seed);
+        await waitForStorageSnapshot();
+
+        const snapshot = await persistence.getStorageState(roomId);
+
+        expect(textFrom(snapshot ? [snapshot] : [])).toBe("hi");
+        await expect(persistence.listStorageEdits(roomId)).resolves.toEqual([]);
+
+        persistence.allowSnapshot = false;
+        await room.__experimental_storage({ senderId: socket.id }).deleteCharacter({});
+        await waitForStorageSnapshot();
+
+        const waiting = await persistence.listStorageEdits(roomId);
+
+        expect(waiting.map((row) => ({ accepted: row.accepted, kind: row.kind }))).toEqual([
+            { accepted: true, kind: "edit" },
+        ]);
+
+        const kept = waiting[0];
+
+        await room.evictAll();
+
+        const restarted = manageSessions(server.createRoom(roomId));
+
+        await registerAuthorized(restarted, new TestSocket("session-2"), { io });
+
+        expect(batches.flat().filter((change) => change.seq === kept?.seq)).toHaveLength(2);
+        expect(batches.flat().at(-1)?.update).toBe(kept?.update);
+        await expect(persistence.listStorageEdits(roomId)).resolves.toEqual(waiting);
+        expect(textFrom([(await persistence.getStorageState(roomId)) ?? ""])).toBe("hi");
+
+        persistence.allowSnapshot = true;
+        await waitForStorageSnapshot();
+
+        expect(textFrom([(await persistence.getStorageState(roomId)) ?? ""])).toBe("i");
+        await expect(persistence.listStorageEdits(roomId)).resolves.toEqual([]);
         errors.mockRestore();
     });
 });

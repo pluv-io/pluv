@@ -159,6 +159,33 @@ describe("loro storage sync", () => {
         expect(String((behind.toJson() as { content?: string }).content)).toContain("hello world");
     });
 
+    it("contains an update only when the oplog has reached its end clocks", () => {
+        const source = create();
+
+        source.transact(() => {
+            source.get("content").insert(0, "ab");
+        });
+
+        const snapshot = source.getEncodedState();
+        const removed = required(
+            source.captureUpdate(() => {
+                source.get("content").delete(0, 1);
+            }),
+        );
+        const earlier = create().applyEncodedState({ update: snapshot });
+        const applied = create()
+            .applyEncodedState({ update: snapshot })
+            .applyEncodedState({ update: removed });
+
+        expect(source.containsUpdate("")).toBe(true);
+        expect(source.containsUpdate(removed)).toBe(true);
+        expect(earlier.hasPending()).toBe(false);
+        expect(earlier.toJson()).toEqual({ content: "ab" });
+        expect(earlier.containsUpdate(removed)).toBe(false);
+        expect(applied.containsUpdate(removed)).toBe(true);
+        expect(applied.toJson()).toEqual({ content: "b" });
+    });
+
     it("reports an applied update with the origin it was given", () => {
         const source = create();
 

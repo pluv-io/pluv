@@ -171,8 +171,12 @@ const server = io.server({
   onStorageSnapshot: ({ context, encodedState, room }) => {
     // ...
   },
-  // Optional: Reports the document loaded with the room, then changes about
-  // once a second. Each entry is a base or an edit, and both carry a seq.
+  // Optional: The document loaded with the room, then changes about once a
+  // second. Each entry is a base or an edit, and both carry a seq. The same
+  // seq is sent again after a throw or a restart. A returned base is not
+  // kept. A later wake with no snapshot reads getInitialStorage again. Do not
+  // wait on the room from this callback. A throw there leaves register
+  // unfinished.
   onStorageEdits: ({ context, room, changes }) => {
     // changes: ({ kind: "base", seq, update, stateVector }
     //   | { kind: "edit", seq, update, version, user, operator, procedure })[]

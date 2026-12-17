@@ -13,6 +13,7 @@ export type {
     StandardSchemaV1,
 } from "@pluv/types";
 export { parsePluvSchema } from "./utils";
+export type { StorageEditRecord } from "./storageEditRecord";
 export { AbstractPersistence } from "./AbstractPersistence";
 export { AbstractPlatform } from "./AbstractPlatform";
 export type {
