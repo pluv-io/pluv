@@ -1,5 +1,52 @@
 # @pluv/persistence-redis
 
+## 6.0.0
+
+### Minor Changes
+
+- 224f0d6: `onStorageEdits` keeps each edit until the listener returns and a document snapshot that contains it has been saved. The same `seq` and the same bytes are sent again after a throw or a restart. A returned base is not kept. A later wake with no snapshot reads `getInitialStorage` again. A failed history write does not replace the stored snapshot. A later wake applies stored edits the loaded document does not contain, then those drafts, before they are stamped.
+
+    A custom `AbstractPersistence` implements the storage-edit outbox. The Redis and Cloudflare adapters implement it here. No listener writes nothing, and a room that no longer has a listener deletes rows left behind.
+
+### Patch Changes
+
+- Updated dependencies [4058575]
+- Updated dependencies [b5d7caf]
+- Updated dependencies [048d337]
+- Updated dependencies [d55f1f7]
+- Updated dependencies [a521c50]
+- Updated dependencies [ba6805a]
+- Updated dependencies [0ee9d2d]
+- Updated dependencies [16bfe64]
+- Updated dependencies [d10f401]
+- Updated dependencies [4058575]
+- Updated dependencies [37316c7]
+- Updated dependencies [ba18fd7]
+- Updated dependencies [d46b156]
+- Updated dependencies [f978762]
+- Updated dependencies [4058575]
+- Updated dependencies [38bd287]
+- Updated dependencies [67ab7f2]
+- Updated dependencies [7d858b0]
+- Updated dependencies [224f0d6]
+- Updated dependencies [b7a9042]
+- Updated dependencies [267eb86]
+- Updated dependencies [8ca1791]
+- Updated dependencies [80a5c16]
+- Updated dependencies [b992567]
+- Updated dependencies [d763a8a]
+- Updated dependencies [8fa4d45]
+- Updated dependencies [392a989]
+- Updated dependencies [ba4ab54]
+- Updated dependencies [5cac309]
+- Updated dependencies [1f6f749]
+- Updated dependencies [b506710]
+- Updated dependencies [8cde8bd]
+- Updated dependencies [ad09444]
+- Updated dependencies [861da09]
+    - @pluv/types@6.0.0
+    - @pluv/io@6.0.0
+
 ## 5.2.3
 
 ### Patch Changes
