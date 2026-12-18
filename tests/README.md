@@ -50,7 +50,7 @@ Editors are only on some cells: Slate on node, node-redis, and cloudflare-sqlite
 | A `$` event or treaty contract           | The unit protocol tests on both sides, plus `pnpm test:types` when the public types changed                                                                   |
 | Redis persistence                        | `PersistenceRedis.test.ts`. Real Redis: `pnpm test:yjs:node-redis`                                                                                            |
 | Cloudflare hibernation or DO storage     | `IORoom.hibernation.test.ts`, `CloudflarePlatform.persistence.test.ts`, then `pnpm test:yjs:cloudflare-sqlite`                                                |
-| CRDT schema or hydrate                   | Package tests under `packages/crdt`, `packages/crdt-yjs`, and `packages/crdt-loro`, plus `IORoom.storageEdits.test.ts` and `IORoom.storageEdits.loro.test.ts` |
+| CRDT schema or hydrate                   | Package tests under `packages/crdt`, `packages/crdt-yjs`, and `packages/crdt-loro`, plus `IORoom.storageEdits.test.ts`, `IORoom.storageEdits.delivery.test.ts`, and `IORoom.storageEdits.loro.test.ts` |
 | An editor binding                        | The e2e cell that mounts that editor                                                                                                                          |
 
 Storage delivery and hosted rooms also need `yjs/platform` (the facet) and `yjs/cloudflare-sqlite` (Durable Object hibernation) when that path is part of the change. `yjs/node` covers the in-process Node server only.
