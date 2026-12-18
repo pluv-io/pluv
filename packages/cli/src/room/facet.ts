@@ -1,5 +1,6 @@
 import { RoomFacet, type PluvRoomContext } from "@pluv/platform";
 import { DurableObject } from "cloudflare:workers";
+import { copyRoomEnv } from "./copyRoomEnv";
 
 type RoomFacetSurface = Pick<RoomFacet, keyof RoomFacet>;
 
@@ -115,6 +116,8 @@ export class UserRoomFacet
     }
 
     async #load(): Promise<RoomFacet> {
+        copyRoomEnv(this.env);
+
         const ioServer = (await import("server.js")).default;
         const roomId = this.ctx.id.name;
 

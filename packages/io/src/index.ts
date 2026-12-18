@@ -19,6 +19,7 @@ export { AbstractPlatform } from "./AbstractPlatform";
 export type {
     AbstractPlatformConfig,
     ConvertWebSocketConfig,
+    InferContextArgsType,
     InferInitContextType,
     InferPlatformWebSocketType,
     InferRoomContextType,

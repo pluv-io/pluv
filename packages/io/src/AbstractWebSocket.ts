@@ -50,7 +50,7 @@ export type InferWebSocketSource<TAbstractWebSocket extends AbstractWebSocket> =
 
 export interface AbstractWebSocketConfig {
     persistence: AbstractPersistence;
-    platform: AbstractPlatform<any>;
+    platform: AbstractPlatform<any, any, any, any>;
     room: string;
 }
 

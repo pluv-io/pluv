@@ -697,7 +697,9 @@ export class IORoom<T extends IODefs = IODefs>
         const context = this._context as PluvContext<T["platform"], T["context"]>;
 
         if (typeof context === "function") {
-            return await Promise.resolve(context(this._roomContext));
+            const read = context as (...args: unknown[]) => MaybePromise<T["context"]>;
+
+            return await Promise.resolve(read(...this._platform.getContextArgs(this._roomContext)));
         }
 
         return await Promise.resolve(context);
