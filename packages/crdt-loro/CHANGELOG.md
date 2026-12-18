@@ -1,5 +1,110 @@
 # @pluv/crdt-loro
 
+## 6.0.0
+
+### Major Changes
+
+- 0ee9d2d: Replace `yjs.doc((t) => …)` / `loro.doc((t) => …)` with treaty storage schemas and JSON seeds.
+
+    Declare storage on the shared treaty with `y.schema({ … })` / `l.schema({ … })` from `@pluv/crdt-yjs/schema` and `@pluv/crdt-loro/schema`. JSON leaves use `json` from `@pluv/crdt/schema`. Live Yjs shared types come from `@pluv/crdt-yjs` (`yjs.yText`, `yjs.yArray`, …). Loro container sugar uses matching names on `@pluv/crdt-loro` (`loro.loroText`, `loro.loroList`, `loro.loroMap`, …). `loro.object` is removed; use `loro.loroMap({ … })` or `new LoroMap()`. Serialized combinator nodes use `$`-prefixed kinds (for example `"$union"`). Room-level `initialStorage` is JSON only. `useStorage` and `getStorage` return native Yjs/Loro types instead of `YjsType` / `LoroType` wrappers. `CrdtType` and `InferCrdtJson` are removed.
+
+- 861da09: Define user, presence, and storage once as a **treaty**, then import the same value on the server and the client.
+
+    You no longer split schemas across `authorize.user`, `createIO({ crdt })`, and `createClient({ presence, storage })`. Optional presence/storage procedures live on the treaty and are invoked as `room.presence.select` / `room.storage.addMessage`.
+
+    ```ts
+    // shared/treaty.ts
+    import { createTreaty } from "@pluv/treaty";
+    import { json } from "@pluv/crdt/schema";
+    import { y } from "@pluv/crdt-yjs/schema";
+    import { z } from "zod";
+
+    export const treaty = createTreaty({
+        user: z.object({
+            id: z.string(),
+            name: z.string(),
+        }),
+        presence: z.object({
+            selectionId: z.string().nullable(),
+        }),
+        storage: y.schema({
+            messages: y.yArray(json.string()),
+        }),
+    });
+    ```
+
+    ```ts
+    // Before
+    const io = createIO()
+        .platform(platformNode())
+        .config({
+            authorize: { secret, user: schema },
+            context: () => ({ db }),
+        });
+
+    const client = createClient<typeof ioServer>().config({
+        authEndpoint: () => "",
+        presence: z.object({ selectionId: z.string().nullable() }),
+        storage: yjs.storage({
+            schema: y.schema({ messages: y.yArray(json.string()) }),
+        }),
+        initialStorage: { messages: [] },
+    });
+
+    // After
+    const io = createIO()
+        .platform(platformNode())
+        .config({
+            treaty,
+            secret,
+            context: () => ({ db }),
+        });
+
+    const client = createClient<typeof ioServer>().config({
+        authEndpoint: () => "",
+        treaty,
+        initialStorage: { messages: [] },
+    });
+    ```
+
+    `y.schema` / `l.schema` are the storage factories (`yjs.storage` / `loro.storage` are removed). Pass `secret` on `.config()`.
+
+    Use `createClient<typeof ioServer>()` when you need server event types. `createClient().config({ treaty, ... })` still works without a server type; pass the runtime treaty so presence and storage infer correctly.
+
+    Treaty user, presence, and client metadata must use Zod 4.2+ or ArkType (Standard Schema and Standard JSON Schema on the same object). See the standard-schema validators changeset for the full validator list.
+
+### Minor Changes
+
+- 048d337: Live storage updates send only the new operations, not the whole document.
+
+    Other clients in the room receive the change itself. Saved storage is still the full snapshot. A client that is missing changes catches up from the server, including when it connects or reconnects.
+
+    An update that depends on changes the server does not have yet is not forwarded to the room. The server asks the sender for that missing history.
+
+### Patch Changes
+
+- Updated dependencies [4058575]
+- Updated dependencies [048d337]
+- Updated dependencies [ba6805a]
+- Updated dependencies [0ee9d2d]
+- Updated dependencies [16bfe64]
+- Updated dependencies [d10f401]
+- Updated dependencies [4058575]
+- Updated dependencies [ba18fd7]
+- Updated dependencies [4058575]
+- Updated dependencies [67ab7f2]
+- Updated dependencies [b7a9042]
+- Updated dependencies [80a5c16]
+- Updated dependencies [d763a8a]
+- Updated dependencies [8fa4d45]
+- Updated dependencies [392a989]
+- Updated dependencies [1f6f749]
+- Updated dependencies [8cde8bd]
+- Updated dependencies [ad09444]
+- Updated dependencies [861da09]
+    - @pluv/types@6.0.0
+    - @pluv/crdt@6.0.0
+
 ## 5.2.3
 
 ### Patch Changes
