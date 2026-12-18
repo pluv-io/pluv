@@ -87,6 +87,14 @@ export interface CrdtDocLike<
      * other copy has nothing, so this returns every change.
      */
     encodeDiff(stateVector: string): string;
+    /**
+     * @description Operations in `(from, to]`, or `null` when that window is empty.
+     * `from` and `to` are `getStateVector()` values this document passed through.
+     * `seq` only picks the cutoff edit: `from` is the replay so far, and `to` is that
+     * vector with the cutoff edit's start clocks written in. Load this document from
+     * a later snapshot.
+     */
+    encodeDiffRange(from: string, to: string): string | null;
     getEncodedState(): string;
     /**
      * @description Gets which changes this document already contains. Another copy passes
@@ -102,6 +110,14 @@ export interface CrdtDocLike<
      * @description Clocks carried by an update. Computed once, when those bytes arrive.
      */
     readUpdateVersion(update: string): readonly (readonly [string, number])[];
+    /**
+     * @description Clocks an update covers. `end` matches `readUpdateVersion`. `start`
+     * is the clock this update begins at, for the clients it contains.
+     */
+    readUpdateSpan(update: string): {
+        start: readonly (readonly [string, number])[];
+        end: readonly (readonly [string, number])[];
+    };
     /**
      * @description Whether this document already contains `update`, including deletes.
      * The clocks already say it is covered.
