@@ -1,6 +1,5 @@
 import { json } from "@pluv/crdt/schema";
 import { y } from "@pluv/crdt-yjs/schema";
-import { createTreaty } from "@pluv/treaty";
 import {
     applyUpdate,
     Doc as YDoc,
@@ -9,7 +8,7 @@ import {
     parseUpdateMeta,
 } from "yjs";
 import { z } from "zod";
-import { TestSocket, testAuthorizeUser } from "./__utils__";
+import { TestSocket } from "./__utils__";
 
 export const presence = z.object({
     selectionId: z.string().nullable(),
@@ -18,20 +17,6 @@ export const presence = z.object({
 export const storage = y.schema({
     messages: y.yArray(json.string()),
 });
-
-const t = createTreaty({
-    user: testAuthorizeUser,
-    presence,
-    storage,
-});
-
-const addMessage = t.procedure.storage
-    .input(z.object({ text: z.string() }))
-    .resolve(({ text }, { storage: docStorage }) => {
-        docStorage.messages.push([text]);
-    });
-
-export const treaty = t.router({ addMessage });
 
 export type Edit = {
     kind: "base" | "edit";

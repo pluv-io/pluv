@@ -31,9 +31,22 @@ import {
     savedDocument,
     send,
     storage,
-    treaty,
     type Edit,
 } from "./storageEditsRoom";
+
+const t = createTreaty({
+    user: testAuthorizeUser,
+    presence,
+    storage,
+});
+
+const addMessage = t.procedure.storage
+    .input(z.object({ text: z.string() }))
+    .resolve(({ text }, { storage: docStorage }) => {
+        docStorage.messages.push([text]);
+    });
+
+const treaty = t.router({ addMessage });
 
 const pair = (): { first: string; second: string } => {
     const doc = new YDoc();

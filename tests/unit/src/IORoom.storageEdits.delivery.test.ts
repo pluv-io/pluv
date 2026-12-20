@@ -1,6 +1,8 @@
 import { manageSessions, type StorageHistoryCursor } from "@pluv/io";
+import { createTreaty } from "@pluv/treaty";
 import { Doc as YDoc } from "yjs";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import {
     createAuthorizedIO,
     deferred,
@@ -8,6 +10,7 @@ import {
     TestPersistence,
     TestPlatform,
     TestSocket,
+    testAuthorizeUser,
     tick,
     waitForStorageSnapshot,
     waitUntil,
@@ -17,11 +20,25 @@ import {
     incremental,
     initialize,
     messagesFrom,
+    presence,
     savedDocument,
     storage,
-    treaty,
     type Edit,
 } from "./storageEditsRoom";
+
+const t = createTreaty({
+    user: testAuthorizeUser,
+    presence,
+    storage,
+});
+
+const addMessage = t.procedure.storage
+    .input(z.object({ text: z.string() }))
+    .resolve(({ text }, { storage: docStorage }) => {
+        docStorage.messages.push([text]);
+    });
+
+const treaty = t.router({ addMessage });
 
 describe("IORoom storage edit delivery", () => {
     it("does not admit edits when the opening base fails to record", async () => {
