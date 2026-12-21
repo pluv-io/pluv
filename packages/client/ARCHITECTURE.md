@@ -2,7 +2,7 @@
 
 This doc is a map of the client. Use it when you are changing `packages/client` or the IndexedDB addon that replaces its storage store.
 
-User-facing room behavior is the MDX under `apps/docs/content/docs/` on your checkout (`guides/rooms/client.mdx`, `guides/storage/loading.mdx`, `guides/presence.mdx`). The server's view of the same `$` events is [`packages/io/ARCHITECTURE.md`](../io/ARCHITECTURE.md).
+User-facing room behavior is the MDX under `apps/docs/content/docs/` on your checkout (`guides/rooms/client.mdx`, `guides/storage/loading.mdx`, `guides/presence.mdx`). Client `prepare` timing is [`architecture/treaty-procedures.mdx`](../../apps/docs/content/docs/architecture/treaty-procedures.mdx). The server's view of the same `$` events is [`packages/io/ARCHITECTURE.md`](../io/ARCHITECTURE.md).
 
 `@pluv/react` only wraps this package (`createBundle`). Change the client when the behavior is in the socket or the document, and the React package when the behavior is a hook.
 

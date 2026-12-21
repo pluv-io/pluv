@@ -11,6 +11,6 @@ An operator joins the same room WebSocket with a different JWT kind. [Authorizat
 
 `maxConnections` and room lifetime count every open socket, including operators. Default `connectionCount` and `userCount` stay users. An open operator socket uses a slot and holds the room after the last user leaves.
 
-Default `listUsers`, `getOthers`, `useOthers`, `getRoomStats`, and `useRoomStats` stay users. Pass `{ kinds: ["operator"] }` or `{ kinds: ["user", "operator"] }` to include operators. A single person is `getOther` or `useOther` with that user's id. Pass `{ kind: "operator" }` for the operator. Omit `kind` and a person who is only an operator is null.
+Default `listUsers`, `getOthers`, `useOthers`, `getRoomStats`, and `useRoomStats` stay users. Pass `{ kinds: ["operator"] }` or `{ kinds: ["user", "operator"] }` to include operators. [Presence](/docs/guides/presence#observing-presence) and [`getOthers`](/docs/api-reference/client#pluvroomgetothers) show those filters. A single person is `getOther` or `useOther` with that user's id. Pass `{ kind: "operator" }` for the operator. Omit `kind` and a person who is only an operator is null.
 
 Treaty resolvers still receive the mapped `user`. Operators also get `operator`. An access check on `user.id` sees that mapped identity. Prefer derived ids that do not collide with live users, unless the owner is the same person in two tabs. Those are still two kinds, and presence is not shared.

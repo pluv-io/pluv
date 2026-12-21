@@ -193,7 +193,7 @@ export type BasePluvIOListeners<T extends IODefs = IODefs> = {
      * non-empty document is loaded. Check `kind` before treating an entry as
      * an edit. Returning means those bytes are stored on your side. The same
      * `seq` can arrive again. Do not wait on this room from the callback.
-     * The delivery rules are on the storage edits architecture page.
+     * The delivery rules are in `apps/docs/content/docs/architecture/storage-edits.mdx`.
      */
     onStorageEdits: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
     onStorageSnapshot: (event: IOStorageSnapshotEvent<T>) => MaybePromise<void>;

@@ -1,6 +1,6 @@
 ---
 title: "Storage Edits"
-description: "Receive each document change with onStorageEdits"
+description: "Receive document changes with onStorageEdits"
 ---
 
 `onStorageEdits` is for an app that wants document changes, not only the latest saved copy. [Loading storage](/docs/guides/storage/loading) is enough when you save the document as the room goes away. Delivery can send the same change again, and some changes can be left out.
@@ -24,4 +24,4 @@ export const ioServer = io.server({
 
 Check `kind` before treating an entry as an edit. Store each `seq` once. The same `seq` can arrive again. Do not wait on this room from the callback.
 
-[Storage edits](/docs/architecture/storage-edits) describes what each entry contains, when a change is sent again, and when a change can be left out.
+[Storage edits](/docs/architecture/storage-edits) describes [what each entry contains](/docs/architecture/storage-edits#what-you-receive), [when a change is sent again](/docs/architecture/storage-edits#delivery), and [when a change can be left out](/docs/architecture/storage-edits#when-a-change-can-be-left-out).

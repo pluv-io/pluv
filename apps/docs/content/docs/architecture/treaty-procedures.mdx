@@ -15,6 +15,6 @@ A host call is the same procedure run from your server. It loads there, and the 
 
 `room.server.presence` and `room.server.storage` send the procedure name and input to the server. The server runs its treaty and broadcasts the presence patch or storage update. Other clients apply the broadcast. They do not run the procedure.
 
-The call resolves when that work finishes, and rejects when the procedure fails or times out. The promise stays pending while the server runs. [PluvRoom.server](/docs/api-reference/client#pluvroomserver) lists the timeouts and the other reject cases.
+The call resolves when that work finishes, and rejects when the procedure fails or times out. The promise stays pending while the server runs. It does not resolve with `null` to mean the call is still waiting. [PluvRoom.server](/docs/api-reference/client#pluvroomserver) lists the timeouts and the other reject cases.
 
 The `onStorageEdits` edit for a storage call includes the caller's user, the operator when the caller is an operator, and the procedure name.
