@@ -37,7 +37,7 @@ export const ioServer = io.server({
 
         const url = readDatabaseUrl(process.env);
 
-        if (!url) return null;
+        if (!url) throw new Error("E2E_TEST_DATABASE_URL is required for platform-db rooms.");
 
         const row = await createNeonDb(url)
             .select()
@@ -52,7 +52,7 @@ export const ioServer = io.server({
 
         const url = readDatabaseUrl(process.env);
 
-        if (!url) return;
+        if (!url) throw new Error("E2E_TEST_DATABASE_URL is required for platform-db rooms.");
 
         await createNeonDb(url)
             .insert(rooms)

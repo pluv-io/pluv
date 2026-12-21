@@ -24,7 +24,7 @@
         "test:yjs:cloudflare-sqlite": "wrangler deploy --dry-run && playwright test ./src/tests/yjs/cloudflare-sqlite/**/*",
         "test:yjs:node": "rm -f dev.db && drizzle-kit push && playwright test ./src/tests/yjs/node/**/*",
         "test:yjs:node-redis": "playwright test ./src/tests/yjs/node-redis/**/*",
-        "test:yjs:platform": "playwright test ./src/tests/yjs/platform/**/*",
+        "test:yjs:platform": "pnpm db:push:neon && playwright test ./src/tests/yjs/platform/**/*",
         "typecheck": "pnpm cf:typegen && tsc --noEmit"
     },
     "dependencies": {
