@@ -7,30 +7,24 @@ import {
     type InferNodeStorage,
     type SchemaNode,
 } from "@pluv/crdt";
-import {
-    Array as YArray,
-    Map as YMap,
-    Text as YText,
-    XmlElement as YXmlElement,
-    XmlFragment as YXmlFragment,
-    XmlText as YXmlText,
-} from "yjs";
+import { XmlElement as YXmlElement, XmlFragment as YXmlFragment, XmlText as YXmlText } from "yjs";
+import type { YjsSchemaArray, YjsSchemaMap, YjsSchemaText } from "./types";
 
 export type YjsArrayNode<TItem extends AnySchemaNode> = SchemaNode<
     "yArray",
-    YArray<InferNodeStorage<TItem>>,
+    YjsSchemaArray<InferNodeStorage<TItem>, InferNodeJson<TItem>>,
     InferNodeJson<TItem>[],
     InferNodeSeed<TItem>[]
 > & { readonly item: TItem };
 
 export type YjsMapNode<TValue extends AnySchemaNode> = SchemaNode<
     "yMap",
-    YMap<InferNodeStorage<TValue>>,
+    YjsSchemaMap<InferNodeStorage<TValue>, InferNodeJson<TValue>>,
     Record<string, InferNodeJson<TValue>>,
     Record<string, InferNodeSeed<TValue>>
 > & { readonly value: TValue };
 
-export type YjsTextNode = SchemaNode<"yText", YText, string, string>;
+export type YjsTextNode = SchemaNode<"yText", YjsSchemaText, string, string>;
 export type YjsXmlTextNode = SchemaNode<"yXmlText", YXmlText, string, never>;
 export type YjsXmlElementNode = SchemaNode<"yXmlElement", YXmlElement, string, never>;
 export type YjsXmlFragmentNode = SchemaNode<"yXmlFragment", YXmlFragment, string, never>;
