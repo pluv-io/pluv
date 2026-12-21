@@ -1,14 +1,20 @@
 // oxlint-disable no-shadow
 import { createClient } from "@pluv/client";
 import { json } from "@pluv/crdt/schema";
-import { y } from "@pluv/crdt-yjs/schema";
+import { yjs } from "@pluv/crdt-yjs";
+import {
+    y,
+    type YjsSchemaArray,
+    type YjsSchemaMap,
+    type YjsSchemaText,
+} from "@pluv/crdt-yjs/schema";
 import { manageSessions, createIO, type InferIORoom } from "@pluv/io";
 import { platformCloudflare } from "@pluv/platform-cloudflare";
 import { createBundle } from "@pluv/react";
 import { createTreaty } from "@pluv/treaty";
 import type { CrdtDocLike, OperatorUser } from "@pluv/types";
 import { expectTypeOf } from "expect-type";
-import type { Array as YArray, Doc as YDoc } from "yjs";
+import { Map as YMap, Text as YText, type Array as YArray, type Doc as YDoc } from "yjs";
 import { z } from "zod";
 
 const user = z.object({
@@ -67,8 +73,17 @@ const addMessage = treaty.procedure.storage
             readonly cursor: { readonly x: number; readonly y: number } | null;
         }>();
         expectTypeOf(json.messages).toEqualTypeOf<readonly string[]>();
-        expectTypeOf(docStorage.messages).toEqualTypeOf<YArray<string>>();
+        expectTypeOf(docStorage.messages).toEqualTypeOf<YjsSchemaArray<string, string>>();
+        expectTypeOf(docStorage.messages).toExtend<YArray<string>>();
+        docStorage.messages satisfies YArray<string>;
         docStorage.messages.push([text]);
+        expectTypeOf(docStorage.messages.toJSON()).toEqualTypeOf<string[]>();
+        // @ts-expect-error schema arrays only accept string items
+        docStorage.messages.push([1]);
+        // @ts-expect-error schema array toJSON is string[], not number[]
+        const _messageJson: number[] = docStorage.messages.toJSON();
+        // @ts-expect-error schema array toJSON items are strings
+        docStorage.messages.toJSON()[0]?.toFixed();
     });
 
 const loadMessage = treaty.procedure.storage
@@ -357,7 +372,7 @@ expectTypeOf(room.getDoc()).toEqualTypeOf<
     CrdtDocLike<
         YDoc,
         {
-            messages: YArray<string>;
+            messages: YjsSchemaArray<string, string>;
         },
         {
             messages: string[];
@@ -541,16 +556,16 @@ expectTypeOf(useOther).toBeCallableWith("example-user-id", (other) => other.kind
 expectTypeOf(useOthers).toBeCallableWith((others) => others, { kinds: ["operator"] });
 
 expectTypeOf(storageMessages[0]).toEqualTypeOf<string[] | null>();
-expectTypeOf(storageMessages[1]).toEqualTypeOf<YArray<string> | null>();
+expectTypeOf(storageMessages[1]).toEqualTypeOf<YjsSchemaArray<string, string> | null>();
 
 expectTypeOf(storageMessages).toEqualTypeOf<
-    [data: null, sharedType: null] | [data: string[], sharedType: YArray<string>]
+    [data: null, sharedType: null] | [data: string[], sharedType: YjsSchemaArray<string, string>]
 >();
 
 const { useStorageField: useStorageFieldSuspense } = createBundle(client, { suspense: true });
 
 expectTypeOf(useStorageFieldSuspense("messages")).toEqualTypeOf<
-    [data: string[], sharedType: YArray<string>]
+    [data: string[], sharedType: YjsSchemaArray<string, string>]
 >();
 
 const [storageMessagesData, storageMessagesSharedType] = storageMessages;
@@ -565,13 +580,80 @@ expectTypeOf(useDoc()).toEqualTypeOf<
     CrdtDocLike<
         YDoc,
         {
-            messages: YArray<string>;
+            messages: YjsSchemaArray<string, string>;
         },
         {
             messages: string[];
         }
     >
 >();
+
+const nestedStorage = y.schema({
+    messages: y.yArray(y.yMap(json.string())),
+    chats: y.yMap(y.yText()),
+});
+
+const nestedTreaty = createTreaty({
+    user,
+    storage: nestedStorage,
+});
+
+nestedTreaty.procedure.storage.resolve((_input, { storage: nestedDocStorage }) => {
+    expectTypeOf(nestedDocStorage.messages).toEqualTypeOf<
+        YjsSchemaArray<YjsSchemaMap<string, string>, Record<string, string>>
+    >();
+    expectTypeOf(nestedDocStorage.chats).toEqualTypeOf<YjsSchemaMap<YjsSchemaText, string>>();
+    nestedDocStorage.messages satisfies YArray<YMap<string>>;
+    nestedDocStorage.chats satisfies YMap<YText>;
+    nestedDocStorage.messages.get(0) satisfies YMap<string>;
+
+    const nativeMessage = new YMap<string>([["message", "hello"]]);
+    const nativeChat = new YText("hello world");
+    nativeMessage satisfies YjsSchemaMap<string, string>;
+    nativeChat satisfies YjsSchemaText;
+    nestedDocStorage.messages.push([
+        yjs.yMap([
+            ["message", "hello"],
+            ["name", "ada"],
+        ]),
+    ]);
+    nestedDocStorage.messages.push([nativeMessage]);
+    nestedDocStorage.chats.set("chat3", yjs.yText("hello world"));
+    nestedDocStorage.chats.set("chat4", nativeChat);
+
+    const first = nestedDocStorage.messages.get(0);
+    first.set("message", "updated");
+    expectTypeOf(first.get("message")).toEqualTypeOf<string | undefined>();
+    expectTypeOf(nestedDocStorage.messages.toJSON()).toEqualTypeOf<Record<string, string>[]>();
+    expectTypeOf(nestedDocStorage.messages.clone().toJSON()).toEqualTypeOf<
+        Record<string, string>[]
+    >();
+    expectTypeOf(nestedDocStorage.chats.toJSON()).toEqualTypeOf<Record<string, string>>();
+    expectTypeOf(nestedDocStorage.chats.clone().toJSON()).toEqualTypeOf<Record<string, string>>();
+    nestedDocStorage.messages.observe((event) => {
+        expectTypeOf(event.target.toJSON()).toEqualTypeOf<Record<string, string>[]>();
+    });
+    nestedDocStorage.chats.observe((event) => {
+        expectTypeOf(event.target.toJSON()).toEqualTypeOf<Record<string, string>>();
+    });
+    // @ts-expect-error nested map array toJSON is not number[]
+    const _nestedJson: number[] = nestedDocStorage.messages.toJSON();
+    // @ts-expect-error cloned nested map array toJSON is not number[]
+    const _clonedNestedJson: number[] = nestedDocStorage.messages.clone().toJSON();
+
+    // @ts-expect-error nested maps only accept string values
+    first.set("message", 1);
+    // @ts-expect-error nested arrays only accept schema maps
+    nestedDocStorage.messages.push([{ message: "hello" }]);
+    // @ts-expect-error nested chat values must be YText shares
+    nestedDocStorage.chats.set("chat5", "plain");
+});
+
+expectTypeOf(room.getStorage("messages")).toEqualTypeOf<YjsSchemaArray<string, string> | null>();
+const storedMessages = room.getStorage("messages");
+if (storedMessages) {
+    storedMessages satisfies YArray<string>;
+}
 
 const defaultedTreaty = createTreaty({
     user,
