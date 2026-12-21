@@ -4,11 +4,11 @@
 
 ## Suites
 
-| Command           | What it runs                                                | Needs                                                          |
-| ----------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
-| `pnpm test:unit`  | Vitest in `tests/unit`                                      | Nothing extra. Redis tests use an in-memory client             |
-| `pnpm test:types` | `tsc --noEmit` in `tests/types`                             | A built workspace when declarations are missing                |
-| `pnpm test:e2e`   | Playwright in `tests/e2e`. Config starts every server below | Docker Redis for the node-redis server (`pnpm services:start`) |
+| Command           | What it runs                                                | Needs                                                                                                                                    |
+| ----------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test:unit`  | Vitest in `tests/unit`                                      | Nothing extra. Redis tests use an in-memory client                                                                                       |
+| `pnpm test:types` | `tsc --noEmit` in `tests/types`                             | A built workspace when declarations are missing                                                                                          |
+| `pnpm test:e2e`   | Playwright in `tests/e2e`. Config starts every server below | Docker Redis for the node-redis server (`pnpm services:start`). `E2E_TEST_DATABASE_URL` and `pnpm db:push:neon` for the hosted Neon load |
 
 Package-local tests also run under `pnpm test`: `packages/treaty`, `packages/crdt`, `packages/crdt-yjs`, `packages/crdt-loro`, and `packages/cli`.
 
@@ -30,14 +30,14 @@ Playwright (`tests/e2e/playwright.config.ts`) starts:
 
 From `tests/e2e`:
 
-| Script                            | Covers                                                            |
-| --------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test:noop:node`             | Presence with no CRDT                                             |
-| `pnpm test:loro:node`             | Loro storage and presence on Node                                 |
-| `pnpm test:yjs:node`              | Yjs on Node. Resets `dev.db` and pushes the SQLite schema first   |
-| `pnpm test:yjs:node-redis`        | Yjs with Redis persistence. Needs `pnpm services:start`           |
-| `pnpm test:yjs:cloudflare-sqlite` | In-process Durable Object. Runs `wrangler deploy --dry-run` first |
-| `pnpm test:yjs:platform`          | Hosted facet (`@pluv/platform` + the CLI supervisor)              |
+| Script                            | Covers                                                                                             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `pnpm test:noop:node`             | Presence with no CRDT                                                                              |
+| `pnpm test:loro:node`             | Loro storage and presence on Node                                                                  |
+| `pnpm test:yjs:node`              | Yjs on Node. Resets `dev.db` and pushes the SQLite schema first                                    |
+| `pnpm test:yjs:node-redis`        | Yjs with Redis persistence. Needs `pnpm services:start`                                            |
+| `pnpm test:yjs:cloudflare-sqlite` | In-process Durable Object. Runs `wrangler deploy --dry-run` first                                  |
+| `pnpm test:yjs:platform`          | Hosted facet. Pushes the Neon schema, then loads a `platform-db-` room through `getInitialStorage` |
 
 Editors are only on some cells: Slate on node, node-redis, and cloudflare-sqlite; Lexical and BlockNote on cloudflare-sqlite. Broadcast is on `yjs/node` only.
 
@@ -54,3 +54,5 @@ Editors are only on some cells: Slate on node, node-redis, and cloudflare-sqlite
 | An editor binding                        | The e2e cell that mounts that editor                                                                                                                                                                   |
 
 Storage delivery and hosted rooms also need `yjs/platform` (the facet) and `yjs/cloudflare-sqlite` (Durable Object hibernation) when that path is part of the change. `yjs/node` covers the in-process Node server only.
+
+The hosted Neon room name starts with `platform-db-` and includes a unique suffix, so it does not share a row with another test. Node loads its saved room from SQLite. Self-hosted Cloudflare loads its saved room from KV.

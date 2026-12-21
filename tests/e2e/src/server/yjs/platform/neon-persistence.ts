@@ -2,13 +2,13 @@ import { AbstractPersistence } from "@pluv/io";
 import type { StorageEditRecord, StorageHistoryCursor } from "@pluv/io";
 import { PersistenceCloudflareTransactionalStorage } from "@pluv/persistence-cloudflare-transactional-storage";
 import type { JsonObject } from "@pluv/types";
-import { eq } from "drizzle-orm";
 import { createNeonDb, isPlatformDatabaseRoom, readDatabaseUrl, rooms } from "../../../db/neon";
 
 /**
  * Keeps session rows and the edit outbox in the facet's SQLite. Rooms under
- * `platform-db-` keep the document in Neon. A resolved document write has
- * stored those bytes there.
+ * `platform-db-` write document snapshots to Neon, then report no stored
+ * document so the room loads that copy through `getInitialStorage`. Destroy
+ * leaves the Neon row in place for the next load.
  */
 export class NeonRoomPersistence extends AbstractPersistence {
     #sqlite: PersistenceCloudflareTransactionalStorage | null = null;
@@ -29,7 +29,7 @@ export class NeonRoomPersistence extends AbstractPersistence {
     }
 
     public deleteStorageState(room: string): Promise<void> {
-        if (this.#usesNeon(room)) return this.#deleteNeon(room);
+        if (this.#usesNeon(room)) return Promise.resolve();
 
         return this.#users().deleteStorageState(room);
     }
@@ -47,7 +47,7 @@ export class NeonRoomPersistence extends AbstractPersistence {
     }
 
     public getStorageState(room: string): Promise<string | null> {
-        if (this.#usesNeon(room)) return this.#readNeon(room);
+        if (this.#usesNeon(room)) return Promise.resolve(null);
 
         return this.#users().getStorageState(room);
     }
@@ -106,28 +106,11 @@ export class NeonRoomPersistence extends AbstractPersistence {
         return createNeonDb(url);
     }
 
-    async #readNeon(room: string): Promise<string | null> {
-        const row = await this.#database()
-            .select()
-            .from(rooms)
-            .where(eq(rooms.name, room))
-            .then((found) => found[0]);
-
-        return row?.storage ?? null;
-    }
-
     #writeNeon(room: string, storage: string): Promise<void> {
         return this.#database()
             .insert(rooms)
             .values({ name: room, storage })
             .onConflictDoUpdate({ target: rooms.name, set: { storage } })
-            .then(() => undefined);
-    }
-
-    #deleteNeon(room: string): Promise<void> {
-        return this.#database()
-            .delete(rooms)
-            .where(eq(rooms.name, room))
             .then(() => undefined);
     }
 
