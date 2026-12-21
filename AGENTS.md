@@ -79,6 +79,7 @@ The event list and the hosted delivery rules are in [`packages/io/ARCHITECTURE.m
 | Apply and commit on the room | `packages/io/src/IORoom.ts` (`_applyStorageProcedure`, `_commitLoadedStorage`)                                                                      |
 | Client invoke                | `packages/client/src/createNamedProcedureProxy.ts`, `PluvRoom` server-procedure helpers                                                             |
 | Hosted                       | `packages/platform/src/RoomFacet.ts`. The supervisor must pass the payload to `room["~"]`, because `SessionRoom.treaty` on the supervisor is a stub |
+| Call timing                  | `apps/docs/content/docs/architecture/treaty-procedures.mdx`                                                                                         |
 
 ### Persistence method
 
@@ -103,7 +104,7 @@ Also update `tests/unit/src/__utils__/TestPersistence.ts` and the adapter unit t
 
 ### Storage edit listener
 
-The user-facing contract is `apps/docs/content/docs/guides/storage/edits.mdx`. The failure windows are in [`packages/io/ARCHITECTURE.md`](packages/io/ARCHITECTURE.md). The listener type is `onStorageEdits` in `packages/io/src/types.ts`. The room tests are `tests/unit/src/IORoom.storageEdits.test.ts`, `tests/unit/src/IORoom.storageEdits.delivery.test.ts`, and `tests/unit/src/IORoom.storageEdits.loro.test.ts`.
+The practical guide is `apps/docs/content/docs/guides/storage/edits.mdx`. The user-facing delivery rules are `apps/docs/content/docs/architecture/storage-edits.mdx`. The failure windows are in [`packages/io/ARCHITECTURE.md`](packages/io/ARCHITECTURE.md). The listener type is `onStorageEdits` in `packages/io/src/types.ts`. The room tests are `tests/unit/src/IORoom.storageEdits.test.ts`, `tests/unit/src/IORoom.storageEdits.delivery.test.ts`, and `tests/unit/src/IORoom.storageEdits.loro.test.ts`.
 
 ### CRDT schema
 
