@@ -10,6 +10,10 @@ export class PendingSpans {
         return this._spans.size > 0;
     }
 
+    public clear(): void {
+        this._spans.clear();
+    }
+
     public record(status: {
         pending: Map<unknown, CounterSpan> | null;
         success: Map<unknown, CounterSpan>;

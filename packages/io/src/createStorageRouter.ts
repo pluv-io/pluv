@@ -59,6 +59,11 @@ export const createStorageRouter = <T extends IODefs = IODefs>(
                 return { $storageResync: { stateVector: doc.getStateVector() } };
             }
 
+            // A retry of bytes the document already has is forwarded so other
+            // clients can catch up. Bytes the document refused, such as a Loro
+            // update behind a shallow start, are dropped.
+            if (!integrated && !doc.containsUpdate(update)) return {};
+
             const state = integrated ? doc.encodeDiff(before) : update;
             const encodedState = doc.getEncodedState();
             const storageSize = new TextEncoder().encode(encodedState).length;

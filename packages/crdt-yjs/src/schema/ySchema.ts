@@ -37,7 +37,7 @@ export const schema = <TShape extends Record<string, AnySchemaNode>>(
         }
     });
 
-    return new YjsSchema(shape);
+    return new YjsSchema({ shape });
 };
 
 schema.fromJSON = (ast: SchemaAst): YjsSchema => {

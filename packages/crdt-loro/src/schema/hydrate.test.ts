@@ -93,6 +93,9 @@ describe("loro schema hydrate", () => {
 
         expect(restored.toJSON()).toEqual(original.toJSON());
         expect(restored.kind).toBe("loro.doc");
+        expect(schema.fromJSON(original.shallowEncodedState().toJSON()).encodedState).toEqual({
+            mode: "shallow-snapshot",
+        });
     });
 
     it("rejects extra keys on a closed loroMap shape", () => {

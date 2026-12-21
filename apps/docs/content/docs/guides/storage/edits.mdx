@@ -5,6 +5,8 @@ description: "Receive document changes with onStorageEdits"
 
 `onStorageEdits` is for an app that wants document changes, not only the latest saved copy. [Loading storage](/docs/guides/storage/loading) is enough when you save the document as the room goes away. Delivery can send the same change again, and some changes can be left out.
 
+With Loro storage, you can pair this listener with [shallow persistence encoding](/docs/guides/storage/loro#persistence-encoding) so the saved room snapshot stays smaller while edits live in your store. That pairing does not keep unsynced local edits that are behind the shallow start.
+
 Pass the callback on `io.server()`. The room sends the document it loaded, then later changes, about once a second.
 
 ```ts

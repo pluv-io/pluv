@@ -37,7 +37,7 @@ export const schema = <TShape extends Record<string, AnySchemaNode>>(
         }
     });
 
-    return new LoroSchema(shape);
+    return new LoroSchema({ shape });
 };
 
 schema.fromJSON = (ast: SchemaAst): LoroSchema => {
@@ -54,5 +54,10 @@ schema.fromJSON = (ast: SchemaAst): LoroSchema => {
         {},
     );
 
-    return schema(shape);
+    const restored = schema(shape);
+    const encodedState = ast.encodedState as { mode?: string } | undefined;
+
+    if (encodedState?.mode === "shallow-snapshot") return restored.shallowEncodedState();
+
+    return restored;
 };

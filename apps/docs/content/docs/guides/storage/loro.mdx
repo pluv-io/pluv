@@ -195,6 +195,27 @@ transact((tx) => {
 });
 ```
 
+## Persistence encoding
+
+By default, `getEncodedState()` writes a full Loro snapshot. The bytes include the current document and the operation log, so reloading from `getInitialStorage` or `onStorageDestroyed` is self-contained.
+
+When your app already keeps history elsewhere, you can ask for a smaller room blob. Chain `shallowEncodedState()` on the schema you put on the treaty. That setting applies wherever pluv calls `getEncodedState()`: the room snapshot, client flatten, IndexedDB, `onStorageSnapshot`, and `onStorageDestroyed`. The next export drops oplog before the current frontiers. The document still reloads to its current values; history that lived only in the trimmed oplog is not in that blob.
+
+After the room wakes from a shallow snapshot, a peer that is already at or after that start still catches up with the usual diff. A peer that is empty or behind that start receives a snapshot instead. If a local document cannot merge that snapshot, pluv replaces the local copy. Edits that exist only on that local copy are not merged back, because Loro cannot apply history from before the shallow start. Call `fullEncodedState()` to go back to full snapshots. `schema.fromJSON` keeps the encoding mode when the AST includes it.
+
+```ts
+import { json } from "@pluv/crdt/schema";
+import { l } from "@pluv/crdt-loro/schema";
+
+export const storage = l
+  .schema({
+    messages: l.loroList(json.string()),
+  })
+  .shallowEncodedState();
+```
+
+A common pairing is [storage edits](/docs/guides/storage/edits): persist each change in `onStorageEdits`, and keep the room snapshot shallow so you are not storing the same history twice. Stay on the default full snapshot if the room bytes are your only copy of Loro history, or if IndexedDB or offline edits must survive a later shallow room reload. A stale local copy that is behind the shallow start cannot merge those edits back.
+
 ## Nesting Loro container types
 
 It isn't so uncommon to want to create a nested structure containing multiple Loro container types. Declare the nested shape on `l.schema`. JSON seeds stay JSON. Nested CRDT nodes are constructed from that seed at hydrate time.

@@ -19,7 +19,7 @@ An `edit` is a later change. It has the encoded update, the end clocks of that u
 
 Returning means those bytes are stored on your side. There is no separate acknowledgment. The room still keeps an edit until its own snapshot contains that change, so the same `seq` and the same bytes can arrive again after a throw or a restart. Store a `seq` once.
 
-The snapshot is the full document. It does not stand in for a change this listener has not been given. An edit the saved document never contains is sent again on every wake for as long as that room id is kept. Later edits are still sent, and they stay stored, including one the snapshot already contains.
+The snapshot is the current document. It does not stand in for a change this listener has not been given. A Loro room may persist a shallow snapshot. That blob still restores current values, but it is not a complete history. An edit the saved document never contains is sent again on every wake for as long as that room id is kept. Later edits are still sent, and they stay stored, including one the snapshot already contains.
 
 A returned base is not kept. A later wake with no snapshot reads `getInitialStorage` again.
 

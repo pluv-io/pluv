@@ -9,6 +9,11 @@ import {
 import type { Doc as YDoc } from "yjs";
 import { CrdtYjsDoc } from "./CrdtYjsDoc";
 
+export type YjsSchemaOptions<TShape extends Record<string, AnySchemaNode>> = {
+    shape: TShape;
+    seed?: InferShapeSeed<TShape>;
+};
+
 export class YjsSchema<
     TShape extends Record<string, AnySchemaNode> = Record<string, AnySchemaNode>,
 > extends AbstractCrdtDocFactory<
@@ -21,11 +26,11 @@ export class YjsSchema<
     public readonly shape: TShape;
     public readonly _seed?: InferShapeSeed<TShape>;
 
-    constructor(shape: TShape, seed?: InferShapeSeed<TShape>) {
+    constructor(options: YjsSchemaOptions<TShape>) {
         super();
 
-        this.shape = shape;
-        this._seed = seed;
+        this.shape = options.shape;
+        this._seed = options.seed;
     }
 
     public toJSON(): { kind: "y.doc"; shape: Record<string, unknown> } {
@@ -40,7 +45,7 @@ export class YjsSchema<
     }
 
     public getFactory(seed?: InferShapeSeed<TShape>): YjsSchema<TShape> {
-        return new YjsSchema<TShape>(this.shape, seed ?? this._seed);
+        return new YjsSchema<TShape>({ seed: seed ?? this._seed, shape: this.shape });
     }
 
     public getInitialized(seed?: InferShapeSeed<TShape>): CrdtYjsDoc<YjsSchema<TShape>> {

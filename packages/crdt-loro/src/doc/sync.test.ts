@@ -26,6 +26,313 @@ describe("loro storage sync", () => {
         expect(create().captureUpdate(() => undefined)).toBeNull();
     });
 
+    it("writes a smaller shallow encoded state that still reloads the document", () => {
+        const fullSchema = schema({ content: loroText() });
+        const shallowSchema = fullSchema.shallowEncodedState();
+        const source = fullSchema.getInitialized();
+
+        docs.push(source);
+
+        source.transact(() => {
+            for (let index = 0; index < 300; index += 1) {
+                source.get("content").insert(index, "x");
+            }
+        });
+
+        const full = source.getEncodedState();
+        const shallowDoc = shallowSchema.getEmpty().applyEncodedState({ update: full });
+
+        docs.push(shallowDoc);
+
+        const shallow = shallowDoc.getEncodedState();
+
+        expect(Buffer.from(shallow, "base64").byteLength).toBeLessThan(
+            Buffer.from(full, "base64").byteLength,
+        );
+
+        const reload = shallowSchema.getEmpty().applyEncodedState({ update: shallow });
+
+        docs.push(reload);
+
+        expect(reload.toJson()).toEqual({ content: "x".repeat(300) });
+    });
+
+    it("lets an empty copy catch up after a shallow reload", () => {
+        const shallowSchema = schema({ content: loroText() }).shallowEncodedState();
+        const source = schema({ content: loroText() }).getInitialized();
+
+        docs.push(source);
+
+        source.transact(() => {
+            source.get("content").insert(0, "saved text");
+        });
+
+        const shallow = shallowSchema
+            .getEmpty()
+            .applyEncodedState({ update: source.getEncodedState() })
+            .getEncodedState();
+        const room = shallowSchema.getEmpty().applyEncodedState({ update: shallow });
+        const joiner = shallowSchema.getEmpty();
+
+        docs.push(room, joiner);
+
+        joiner.applyEncodedState({ update: room.encodeDiff(joiner.getStateVector()) });
+
+        expect(joiner.toJson()).toEqual({ content: "saved text" });
+        expect(joiner.hasPending()).toBe(false);
+        expect(
+            shallowSchema
+                .getEmpty()
+                .applyEncodedState({ update: room.encodeDiff("") })
+                .toJson(),
+        ).toEqual({ content: "saved text" });
+    });
+
+    it("replaces an older local copy that cannot merge a later shallow snapshot", () => {
+        const fullSchema = schema({ content: loroText() });
+        const shallowSchema = fullSchema.shallowEncodedState();
+        const source = fullSchema.getInitialized();
+
+        docs.push(source);
+
+        source.transact(() => {
+            source.get("content").insert(0, "hello");
+        });
+
+        const earlier = source.getEncodedState();
+
+        source.transact(() => {
+            source.get("content").insert(5, " world");
+        });
+
+        const shallow = shallowSchema
+            .getEmpty()
+            .applyEncodedState({ update: source.getEncodedState() })
+            .getEncodedState();
+        const room = shallowSchema.getEmpty().applyEncodedState({ update: shallow });
+        const older = shallowSchema.getEmpty().applyEncodedState({ update: earlier });
+
+        docs.push(room, older);
+
+        older.applyEncodedState({ update: room.encodeDiff(older.getStateVector()) });
+
+        expect(older.toJson()).toEqual({ content: "hello world" });
+        expect(older.hasPending()).toBe(false);
+    });
+
+    it("drops a local edit that cannot merge into a later shallow snapshot", () => {
+        const fullSchema = schema({ content: loroText() });
+        const shallowSchema = fullSchema.shallowEncodedState();
+        const source = fullSchema.getInitialized();
+
+        docs.push(source);
+
+        source.transact(() => {
+            source.get("content").insert(0, "hello");
+        });
+
+        const earlier = source.getEncodedState();
+
+        source.transact(() => {
+            source.get("content").insert(5, " world");
+        });
+
+        const shallow = shallowSchema
+            .getEmpty()
+            .applyEncodedState({ update: source.getEncodedState() })
+            .getEncodedState();
+        const room = shallowSchema.getEmpty().applyEncodedState({ update: shallow });
+        const older = shallowSchema.getInitialized().applyEncodedState({ update: earlier });
+
+        docs.push(room, older);
+
+        older.transact(() => {
+            older.get("content").insert(5, " LOCAL");
+        });
+        older.applyEncodedState({ update: room.encodeDiff(older.getStateVector()) });
+
+        expect(older.toJson()).toEqual({ content: "hello world" });
+        expect(older.hasPending()).toBe(false);
+    });
+
+    it("ignores a stale IndexedDB backlog after joining from a shallow snapshot", () => {
+        const fullSchema = schema({ content: loroText() });
+        const shallowSchema = fullSchema.shallowEncodedState();
+        const source = fullSchema.getInitialized();
+
+        docs.push(source);
+
+        source.transact(() => {
+            source.get("content").insert(0, "hello");
+        });
+
+        const earlier = source.getEncodedState();
+        const local = shallowSchema.getInitialized().applyEncodedState({ update: earlier });
+        const localUpdate = required(
+            local.captureUpdate(() => {
+                local.get("content").insert(5, " LOCAL");
+            }),
+        );
+
+        docs.push(local);
+
+        source.transact(() => {
+            source.get("content").insert(5, " world");
+        });
+
+        const shallow = shallowSchema
+            .getEmpty()
+            .applyEncodedState({ update: source.getEncodedState() })
+            .getEncodedState();
+        const joiner = shallowSchema.getEmpty();
+
+        docs.push(joiner);
+
+        joiner.applyEncodedState({ update: shallow });
+        expect(() => {
+            joiner.batchApplyEncodedState({ updates: [earlier, localUpdate] });
+        }).not.toThrow();
+
+        expect(joiner.toJson()).toEqual({ content: "hello world" });
+        expect(joiner.hasPending()).toBe(false);
+    });
+
+    it("keeps a later update from a batch that also has a stale IndexedDB change", () => {
+        const fullSchema = schema({ content: loroText() });
+        const shallowSchema = fullSchema.shallowEncodedState();
+        const source = fullSchema.getInitialized();
+
+        docs.push(source);
+
+        source.transact(() => {
+            source.get("content").insert(0, "hello");
+        });
+
+        const earlier = source.getEncodedState();
+        const local = shallowSchema.getInitialized().applyEncodedState({ update: earlier });
+        const localUpdate = required(
+            local.captureUpdate(() => {
+                local.get("content").insert(5, " LOCAL");
+            }),
+        );
+
+        docs.push(local);
+
+        source.transact(() => {
+            source.get("content").insert(5, " world");
+        });
+
+        const shallow = shallowSchema
+            .getEmpty()
+            .applyEncodedState({ update: source.getEncodedState() })
+            .getEncodedState();
+        const room = shallowSchema
+            .getEmpty()
+            .applyEncodedState({ update: shallow })
+            .rebuildStorage();
+        const atSnapshot = room.getStateVector();
+
+        docs.push(room);
+
+        room.transact(() => {
+            room.get("content").insert(11, "!");
+        });
+
+        const joiner = shallowSchema.getEmpty();
+
+        docs.push(joiner);
+
+        joiner.applyEncodedState({ update: shallow });
+        joiner.batchApplyEncodedState({
+            updates: [localUpdate, room.encodeDiff(atSnapshot)],
+        });
+
+        expect(joiner.toJson()).toEqual({ content: "hello world!" });
+        expect(joiner.hasPending()).toBe(false);
+    });
+
+    it("notifies subscribers and keeps unsubscribe working across a snapshot replace", () => {
+        const fullSchema = schema({ content: loroText() });
+        const shallowSchema = fullSchema.shallowEncodedState();
+        const source = fullSchema.getInitialized();
+
+        docs.push(source);
+
+        source.transact(() => {
+            source.get("content").insert(0, "hello");
+        });
+
+        const earlier = source.getEncodedState();
+
+        source.transact(() => {
+            source.get("content").insert(5, " world");
+        });
+
+        const shallow = shallowSchema
+            .getEmpty()
+            .applyEncodedState({ update: source.getEncodedState() })
+            .getEncodedState();
+        const room = shallowSchema.getEmpty().applyEncodedState({ update: shallow });
+        const older = shallowSchema.getInitialized().applyEncodedState({ update: earlier });
+        const seen: string[] = [];
+
+        docs.push(room, older);
+
+        const unsubscribe = older.subscribe((event) => {
+            seen.push(event.update);
+        });
+
+        older.applyEncodedState({ update: room.encodeDiff(older.getStateVector()) });
+
+        expect(older.toJson()).toEqual({ content: "hello world" });
+        expect(seen.length).toBeGreaterThan(0);
+
+        unsubscribe();
+        seen.length = 0;
+        older.transact(() => {
+            older.get("content").insert(11, "!");
+        });
+
+        expect(seen).toEqual([]);
+    });
+
+    it("reapplies the rest of a batch after replacing from a shallow snapshot", () => {
+        const fullSchema = schema({ content: loroText() });
+        const shallowSchema = fullSchema.shallowEncodedState();
+        const source = fullSchema.getInitialized();
+
+        docs.push(source);
+
+        source.transact(() => {
+            source.get("content").insert(0, "hello");
+        });
+
+        const earlier = source.getEncodedState();
+
+        source.transact(() => {
+            source.get("content").insert(5, " world");
+        });
+
+        const room = shallowSchema
+            .getInitialized()
+            .applyEncodedState({ update: source.getEncodedState() });
+        const older = shallowSchema.getInitialized().applyEncodedState({ update: earlier });
+        const atSnapshot = room.getStateVector();
+
+        docs.push(room, older);
+
+        room.transact(() => {
+            room.get("content").insert(11, "!");
+        });
+
+        older.batchApplyEncodedState({
+            updates: [room.getEncodedState(), room.encodeDiff(atSnapshot)],
+        });
+
+        expect(older.toJson()).toEqual({ content: "hello world!" });
+        expect(older.hasPending()).toBe(false);
+    });
+
     it("returns only the changes made inside captureUpdate", () => {
         const source = create();
 
