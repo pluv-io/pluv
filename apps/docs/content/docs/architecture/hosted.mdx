@@ -11,7 +11,7 @@ The session manager holds the sessions and the websockets. It orchestrates messa
 
 ## Room
 
-The room holds the storage, the procedures the user defines, and the listeners. Storage is the document clients are editing, and the [server's storage](/docs/architecture/concepts#snapshot) that document is written into. A procedure is the user's server-side handler for a message. The listeners are the callbacks the user configures, such as `onUserDisconnected` and `onStorageSnapshot`. The room does not hold the sockets.
+The room holds the storage, the procedures the user defines, and the listeners. Storage is the document clients are editing, and the [server's storage](/docs/architecture/concepts#snapshot) that document is written into. A procedure is the user's server-side handler for a message. The listeners are the callbacks the user configures, such as `onUserDisconnected`, `onStorageSnapshot`, and `onStorageEdits`. The room does not hold the sockets.
 
 ## How they relate
 

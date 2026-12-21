@@ -190,23 +190,10 @@ export type BasePluvIOListeners<T extends IODefs = IODefs> = {
     onStorageDestroyed: (event: IORoomListenerEvent<T>) => void;
     /**
      * Document changes, about once a second, and an opening base when a
-     * non-empty document is loaded. The same `seq` and the same bytes are sent
-     * again after a throw or a restart, and that `seq` is never reused. A
-     * returned base is not kept. A later wake with no snapshot reads
-     * `getInitialStorage` again. A later copy of bytes the document already
-     * contains does not take another `seq`.
-     *
-     * Returning means those bytes are stored on your side. The room still
-     * keeps an edit until a snapshot contains it. The snapshot is the full
-     * document. It does not stand in for a change you missed. An edit the
-     * saved document never contains is sent again on every wake for as long
-     * as that room id is kept. Later edits are still sent, and they stay
-     * stored, including one the snapshot already contains, because the delete
-     * stops at that row.
-     *
-     * The opening base, and any edit sent again on wake, runs before register
-     * finishes. Do not wait on this room from those callbacks. A throw there
-     * leaves register unfinished.
+     * non-empty document is loaded. Check `kind` before treating an entry as
+     * an edit. Returning means those bytes are stored on your side. The same
+     * `seq` can arrive again. Do not wait on this room from the callback.
+     * The delivery rules are in the storage edits guide.
      */
     onStorageEdits: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
     onStorageSnapshot: (event: IOStorageSnapshotEvent<T>) => MaybePromise<void>;

@@ -101,6 +101,10 @@ Also update `tests/unit/src/__utils__/TestPersistence.ts` and the adapter unit t
 
 `createIO().platform(...)` returns a new platform instance every time. On Cloudflare, `$ping` and `$pong` are answered by the Durable Object auto-response in `CloudflarePlatform` before the room runs. `platform.keepAlive` keeps the isolate up for snapshots, retries, and listener promises.
 
+### Storage edit listener
+
+The user-facing contract is `apps/docs/content/docs/guides/storage/edits.mdx`. The failure windows are in [`packages/io/ARCHITECTURE.md`](packages/io/ARCHITECTURE.md). The listener type is `onStorageEdits` in `packages/io/src/types.ts`. The room tests are `tests/unit/src/IORoom.storageEdits.test.ts`, `tests/unit/src/IORoom.storageEdits.delivery.test.ts`, and `tests/unit/src/IORoom.storageEdits.loro.test.ts`.
+
 ### CRDT schema
 
 Kinds in `packages/crdt/src/schema`. Hydrate in `packages/crdt-yjs/src/schema/hydrate.ts` and `packages/crdt-loro/src/schema/hydrate.ts`. Encoded updates stay on `CrdtDocLike`. Leave Yjs and Loro imports in those two packages.
