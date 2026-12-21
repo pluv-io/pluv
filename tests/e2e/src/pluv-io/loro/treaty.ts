@@ -12,6 +12,11 @@ export const treaty = createTreaty({
         count: z.number(),
     }),
     storage: l.schema({
-        messages: l.loroList(l.loroMap(json.string())),
+        messages: l.loroList(
+            l.loroMap({
+                message: json.string(),
+                name: json.string(),
+            }),
+        ),
     }),
 });

@@ -20,8 +20,13 @@ describe("loro schema hydrate", () => {
 
     it("wraps nested CRDT nodes instead of inserting JSON objects", () => {
         const doc = schema({
-            chats: loroMap(loroText()),
-            messages: loroList(loroMap(json.string())),
+            chats: loroMap(json.record(loroText())),
+            messages: loroList(
+                loroMap({
+                    message: json.string(),
+                    name: json.string(),
+                }),
+            ),
         }).getInitialized({
             chats: { note: "hi" },
             messages: [{ message: "hello", name: "ada" }],
@@ -42,7 +47,7 @@ describe("loro schema hydrate", () => {
 
     it("hydrates $union with first-match on seed", () => {
         const doc = schema({
-            mixed: loroList(json.$union([json.string(), loroMap(json.number())])),
+            mixed: loroList(json.$union([json.string(), loroMap(json.record(json.number()))])),
         }).getInitialized({
             mixed: ["hello", { n: 1 }],
         });
@@ -68,19 +73,80 @@ describe("loro schema hydrate", () => {
     it("rejects JSON leaves at the top level of l.schema", () => {
         expect(() => schema({ messages: json.string() })).toThrow(CrdtSchemaError);
         expect(() => json.object({ note: loroText() })).toThrow(CrdtSchemaError);
+        expect(() => json.array(loroText())).toThrow(CrdtSchemaError);
     });
 
     it("round-trips schema through toJSON/fromJSON", () => {
         const original = schema({
             groceries: loroList(json.string()),
             note: loroText(),
-            chats: loroMap(loroText()),
+            chats: loroMap(json.record(loroText())),
+            messages: loroList(
+                loroMap({
+                    message: json.string(),
+                    name: json.string(),
+                }),
+            ),
         });
 
         const restored = schema.fromJSON(original.toJSON());
 
         expect(restored.toJSON()).toEqual(original.toJSON());
         expect(restored.kind).toBe("loro.doc");
+    });
+
+    it("rejects extra keys on a closed loroMap shape", () => {
+        const factory = schema({
+            message: loroMap({
+                message: json.string(),
+                name: json.string(),
+            }),
+        });
+
+        expect(() =>
+            factory.getInitialized({
+                message: { message: "hello", name: "ada", extra: true },
+            } as never),
+        ).toThrow(CrdtSchemaError);
+    });
+
+    it("rejects missing keys on a closed loroMap shape", () => {
+        const factory = schema({
+            message: loroMap({
+                message: json.string(),
+                name: json.string(),
+            }),
+        });
+
+        expect(() =>
+            factory.getInitialized({
+                message: { message: "hello" },
+            } as never),
+        ).toThrow(CrdtSchemaError);
+    });
+
+    it("rejects loroMap AST that is not a record or object shape", () => {
+        expect(() =>
+            schema.fromJSON({
+                kind: "loro.doc",
+                shape: {
+                    meta: { kind: "loroMap", value: { kind: "string" } },
+                },
+            }),
+        ).toThrow(CrdtSchemaError);
+        expect(() =>
+            schema.fromJSON({
+                kind: "loro.doc",
+                shape: {
+                    chats: { kind: "loroMap", value: { kind: "loroText" } },
+                },
+            }),
+        ).toThrow(CrdtSchemaError);
+    });
+
+    it("rejects loroMap schemas that are not a record or object shape", () => {
+        expect(() => loroMap(json.string() as never)).toThrow(CrdtSchemaError);
+        expect(() => loroMap(loroText() as never)).toThrow(CrdtSchemaError);
     });
 
     it("rebuilds storage from schema kinds after applying encoded state", () => {

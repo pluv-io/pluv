@@ -160,7 +160,10 @@ export const record = <TValue extends AnySchemaNode>(
     value: TValue,
 ): RecordNode<TValue> & { value: TValue } => {
     assertNotOptional(value, "json.record value");
-    assertJsonSchema(value, "json.record value");
+
+    if (!isSchemaNode(value)) {
+        throw new CrdtSchemaError("json.record value must be a schema node");
+    }
 
     return createSchemaNode("record", { value }) as RecordNode<TValue> & { value: TValue };
 };

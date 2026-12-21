@@ -114,6 +114,25 @@ Cloudflare/Node `infer((i) => ({ env }))` on the platform is unchanged.
 
 JSON schema leaves live on `json` from `@pluv/crdt/schema`. Yjs storage fields use `y` from `@pluv/crdt-yjs/schema` (`y.yArray`, `y.yMap`, …). Loro uses `l` from `@pluv/crdt-loro/schema`. Combinator nodes serialize with `$`-prefixed kinds (for example `"$union"`).
 
+Dictionary maps take `json.record(...)`. Known-key maps take a plain object:
+
+```ts
+// Before
+chats: l.loroMap(l.loroText()),
+meta: l.loroMap(json.string()),
+messages: l.loroList(l.loroMap(json.string())),
+
+// After
+chats: l.loroMap(json.record(l.loroText())),
+meta: l.loroMap(json.record(json.string())),
+messages: l.loroList(
+  l.loroMap({
+    message: json.string(),
+    name: json.string(),
+  }),
+),
+```
+
 ```ts
 import { json } from "@pluv/crdt/schema";
 import { yjs } from "@pluv/crdt-yjs";
@@ -184,7 +203,7 @@ Storage procedures wrap `room.transact` unless `.resolve(fn, { transact: false }
 
 ## Native shared types
 
-`CrdtType`, `YjsType`, `LoroType`, and `InferCrdtJson` are removed. `useStorageField` and `getStorage` return the shared type itself, not a wrapper with a `.value` property. Runtime Yjs and Loro values stay native. Current Yjs schema inference uses `YjsSchemaArray`, `YjsSchemaMap`, and `YjsSchemaText`, which remain assignable to `Y.Array` / `Y.Map` / `Y.Text`.
+`CrdtType`, `YjsType`, `LoroType`, and `InferCrdtJson` are removed. `useStorageField` and `getStorage` return the shared type itself, not a wrapper with a `.value` property. Runtime Yjs and Loro values stay native. Current Yjs schema inference uses `YjsSchemaArray`, `YjsSchemaMap`, and `YjsSchemaText`, which remain assignable to `Y.Array` / `Y.Map` / `Y.Text`. Current Loro schema inference uses `LoroSchemaList`, `LoroSchemaMap`, `LoroSchemaMovableList`, `LoroSchemaText`, and `LoroSchemaTree`, which remain assignable to the native Loro containers.
 
 ```ts
 // Before

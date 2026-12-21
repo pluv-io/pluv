@@ -70,4 +70,27 @@ describe("json DSL", () => {
         expect(() => json.enum([])).toThrow(CrdtSchemaError);
         expect(() => json.enum(["a", "a"])).toThrow(CrdtSchemaError);
     });
+
+    it("accepts CRDT nodes as json.record values", () => {
+        const node = json.record({
+            kind: "loroText",
+            toJSON: () => ({ kind: "loroText" }),
+        } as never);
+
+        expect(node.toJSON()).toEqual({
+            kind: "record",
+            value: { kind: "loroText" },
+        });
+        expect(() =>
+            json.object({
+                chats: node,
+            }),
+        ).toThrow(CrdtSchemaError);
+        expect(() =>
+            fromJSON({
+                kind: "record",
+                value: { kind: "loroText" },
+            }),
+        ).toThrow(CrdtSchemaError);
+    });
 });

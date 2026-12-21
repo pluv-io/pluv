@@ -3,6 +3,7 @@ import {
     assertJsonValue,
     flattenObjectShape,
     isJsonKind,
+    isJsonSchema,
     isUnseedableKind,
     pickUnionOption,
     unwrapOptional,
@@ -32,6 +33,51 @@ const insertIntoList = (list: LoroList | LoroMovableList, index: number, value: 
 const setOnMap = (map: LoroMap, key: string, value: unknown) => {
     if (isContainer(value as Container)) map.setContainer(key, value as Container);
     else map.set(key, value as never);
+};
+
+const fillLoroMap = (map: LoroMap, node: AnySchemaNode, json: unknown): void => {
+    if (!isPlainObject(json)) {
+        throw new CrdtSchemaError("Expected an object to hydrate loroMap");
+    }
+
+    const shape = (node as AnySchemaNode & { shape?: Record<string, AnySchemaNode> }).shape;
+
+    if (shape) {
+        const extra = Object.keys(json).filter((key) => !(key in shape));
+
+        if (extra.length) {
+            throw new CrdtSchemaError(`Unexpected loroMap keys: ${extra.join(", ")}`);
+        }
+
+        const missing = Object.keys(shape).filter((key) => !(key in json));
+
+        if (missing.length) {
+            throw new CrdtSchemaError(`Missing loroMap keys: ${missing.join(", ")}`);
+        }
+
+        Object.entries(shape).forEach(([key, field]) => {
+            setOnMap(map, key, hydrateValue(field, json[key]));
+        });
+        return;
+    }
+
+    const dictionary = (node as AnySchemaNode & { value?: AnySchemaNode }).value;
+
+    if (!dictionary || dictionary.kind !== "record") {
+        throw new CrdtSchemaError("loroMap schema must use json.record(...) or an object shape");
+    }
+
+    const value = (dictionary as AnySchemaNode & { value: AnySchemaNode }).value;
+
+    Object.entries(json).forEach(([key, entry]) => {
+        setOnMap(map, key, hydrateValue(value, entry));
+    });
+};
+
+const hydrateLoroMap = (node: AnySchemaNode, json: unknown): LoroMap => {
+    const map = new LoroMap();
+    fillLoroMap(map, node, json);
+    return map;
 };
 
 export const getLoroShare = (doc: LoroDoc, key: string, kind: string) => {
@@ -90,6 +136,10 @@ export const hydrateValue = (node: AnySchemaNode, json: unknown): unknown => {
     }
 
     if (current.kind === "record") {
+        if (!isJsonSchema(current)) {
+            throw new CrdtSchemaError("JSON record values must be JSON schema");
+        }
+
         assertJsonValue(current, json, "JSON record");
         const value = (current as AnySchemaNode & { value: AnySchemaNode }).value;
         return Object.entries(json as Record<string, unknown>).reduce<Record<string, unknown>>(
@@ -122,20 +172,8 @@ export const hydrateValue = (node: AnySchemaNode, json: unknown): unknown => {
 
             return list;
         }
-        case "loroMap": {
-            if (!isPlainObject(json)) {
-                throw new CrdtSchemaError("Expected an object to hydrate loroMap");
-            }
-
-            const value = (current as AnySchemaNode & { value: AnySchemaNode }).value;
-            const map = new LoroMap();
-
-            Object.entries(json).forEach(([key, entry]) => {
-                setOnMap(map, key, hydrateValue(value, entry));
-            });
-
-            return map;
-        }
+        case "loroMap":
+            return hydrateLoroMap(current, json);
         case "loroText": {
             if (typeof json !== "string") {
                 throw new CrdtSchemaError("Expected a string to hydrate loroText");
@@ -175,19 +213,9 @@ const fillShare = (share: unknown, node: AnySchemaNode, json: unknown): void => 
             });
             return;
         }
-        case "loroMap": {
-            if (!isPlainObject(json)) {
-                throw new CrdtSchemaError("Expected an object to seed loroMap");
-            }
-
-            const value = (node as AnySchemaNode & { value: AnySchemaNode }).value;
-            const map = share as LoroMap;
-
-            Object.entries(json).forEach(([key, entry]) => {
-                setOnMap(map, key, hydrateValue(value, entry));
-            });
+        case "loroMap":
+            fillLoroMap(share as LoroMap, node, json);
             return;
-        }
         case "loroText": {
             if (typeof json !== "string") {
                 throw new CrdtSchemaError("Expected a string to seed loroText");
