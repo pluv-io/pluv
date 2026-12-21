@@ -319,17 +319,19 @@ if (!result.success) {
 
 ### PluvRoom.getStorage
 
-`getStorage(key)` returns the native shared type, such as `Y.Array` with `@pluv/crdt-yjs`. Call this to mutate that type. Returns `null` until storage is loaded, and when `key` is missing. Declare top-level fields on the treaty with `y` from `@pluv/crdt-yjs/schema`; create nested shared types at runtime with `yjs.yText`, `yjs.yMap`, and the other helpers on `@pluv/crdt-yjs` ([Yjs storage guide](/docs/guides/storage/yjs)). A JSON snapshot is [`getStorageJson`](/docs/api-reference/client#pluvroomgetstoragejson). A listener is [`subscribe.storage`](/docs/api-reference/client#pluvroomsubscribestorage).
+`getStorage(key)` returns the shared type for that field. Call this to mutate that type. Returns `null` until storage is loaded, and when `key` is missing.
+
+With `@pluv/crdt-yjs`, the runtime value is still a native `Y.Array` / `Y.Map` / `Y.Text`. The inferred TypeScript type is the schema overlay (`YjsSchemaArray`, `YjsSchemaMap`, `YjsSchemaText`), so `toJSON()` follows `y.schema` instead of Yjs `any`. Prefer inference from `getStorage("messages")`. The overlay’s second type argument is the JSON type, such as `Record<string, string>` for a map of strings.
+
+Declare top-level fields on the treaty with `y` from `@pluv/crdt-yjs/schema`. Create nested shared types at runtime with `yjs.yText`, `yjs.yMap`, and the other helpers on `@pluv/crdt-yjs` ([Yjs storage guide](/docs/guides/storage/yjs)). A JSON snapshot is [`getStorageJson`](/docs/api-reference/client#pluvroomgetstoragejson). A listener is [`subscribe.storage`](/docs/api-reference/client#pluvroomsubscribestorage).
 
 ```ts
-import { Array as YArray } from "yjs";
-
-const messages: YArray<string> | null = room.getStorage("messages");
+const messages = room.getStorage("messages");
 ```
 
 ### PluvRoom.getStorageJson
 
-`getStorageJson()` returns the document as JSON. `getStorageJson(key)` returns that top-level field. Call this to read a snapshot. Returns `null` when this connection has no document, and when `key` is missing. The native type is [`getStorage`](/docs/api-reference/client#pluvroomgetstorage).
+`getStorageJson()` returns the document as JSON. `getStorageJson(key)` returns that top-level field. Call this to read a snapshot. Returns `null` when this connection has no document, and when `key` is missing. The shared type is [`getStorage`](/docs/api-reference/client#pluvroomgetstorage).
 
 ```ts
 const storage = room.getStorageJson();
@@ -551,7 +553,7 @@ const unsubscribe = room.subscribe.roomStats((stats) => {
 
 Returns `() => void`
 
-Runs the callback when a field, or the whole document, changes. The callback receives JSON. [`getStorage`](/docs/api-reference/client#pluvroomgetstorage) reads the native type once.
+Runs the callback when a field, or the whole document, changes. The callback receives JSON. [`getStorage`](/docs/api-reference/client#pluvroomgetstorage) reads the shared type once.
 
 ```ts
 room.subscribe.storage("messages", (messages: string[]) => {});

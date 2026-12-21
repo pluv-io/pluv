@@ -181,13 +181,11 @@ To mutate the value of `groceries`, we simply need to perform a mutation to the 
 ```tsx
 import { yjs } from "@pluv/crdt-yjs";
 import { y } from "@pluv/crdt-yjs/schema";
-import { Array as YArray, Map as YMap, Text as YText } from "yjs";
 import { useStorageField } from "./pluv";
 
 // "groceries" is a key from the root properties of `y.schema`
-// yArray is a native Y.Array
+// yArray is a native Y.Array. The inferred type is YjsSchemaArray, so toJSON() is string[]
 const [groceries, yArray] = useStorageField("groceries");
-//                ^? const yArray: YArray<string> | null
 yArray.push(["bread"]);
 ```
 
@@ -243,9 +241,8 @@ import { PluvRoomProvider, useStorageField } from "./pluv";
 </PluvRoomProvider>
 
 // "chats" is a key from the root properties of `y.schema`
-// yMap is a native Y.Map
+// yMap is a native Y.Map. The inferred type is YjsSchemaMap, so toJSON() is Record<string, string>
 const [chats, yMap] = useStorageField("chats");
-//            ^? const yMap: YMap<YText> | null
 
 // The `yjs` module from @pluv/crdt-yjs returns the native Yjs shared-types
 // Therefore these are equivalent statements
