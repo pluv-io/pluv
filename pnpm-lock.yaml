@@ -477,6 +477,18 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261203.1
         version: 5.20261203.1
+      '@pluv/client':
+        specifier: workspace:^
+        version: link:../client
+      '@pluv/crdt':
+        specifier: workspace:^
+        version: link:../crdt
+      '@pluv/crdt-yjs':
+        specifier: workspace:^
+        version: link:../crdt-yjs
+      '@pluv/treaty':
+        specifier: workspace:^
+        version: link:../treaty
       '@pluv/tsconfig':
         specifier: workspace:^
         version: link:../tsconfig
@@ -495,6 +507,9 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
 
   packages/client:
     dependencies:
