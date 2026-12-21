@@ -178,9 +178,9 @@ import { useStorageField, useTransact } from "./pluv";
 const transact = useTransact();
 
 // "groceries" is a key from the root properties of `l.schema`
-// loroList is a container-type from loro
+// loroList is a native LoroList. The inferred type is LoroSchemaList, so toJSON() is string[]
 const [groceries, loroList] = useStorageField("groceries");
-//                ^? const loroList: LoroList<string> | null
+//                ^? const loroList: LoroSchemaList<string, string> | null
 
 // IMPORTANT!
 // Loro requires explicitly committing changes to the doc to register changes.
@@ -250,9 +250,9 @@ import { PluvRoomProvider, useStorageField, useTransact } from "./pluv";
 
 const transact = useTransact();
 // "chats" is a key from the root properties of `l.schema`
-// loroMap is a container-type from Loro
+// loroMap is a native LoroMap. The inferred type is LoroSchemaMap, so toJSON() is Record<string, string>
 const [chats, loroMap] = useStorageField("chats");
-//            ^? const loroMap: LoroMap<Record<string, LoroText>> | null
+//            ^? const loroMap: LoroSchemaMap<Record<string, LoroSchemaText>, Record<string, string>> | null
 
 transact(() => {
   // The `loro` module from @pluv/crdt-loro returns the native

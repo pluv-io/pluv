@@ -7,38 +7,38 @@ import {
     type InferNodeStorage,
     type SchemaNode,
 } from "@pluv/crdt";
+import type { LoroCounter } from "loro-crdt";
 import type {
-    LoroCounter,
-    LoroList,
-    LoroMap,
-    LoroMovableList,
-    LoroText,
-    LoroTree,
-} from "loro-crdt";
+    LoroSchemaList,
+    LoroSchemaMap,
+    LoroSchemaMovableList,
+    LoroSchemaText,
+    LoroSchemaTree,
+} from "./types";
 
 export type LoroListNode<TItem extends AnySchemaNode> = SchemaNode<
     "loroList",
-    LoroList<InferNodeStorage<TItem>>,
+    LoroSchemaList<InferNodeStorage<TItem>, InferNodeJson<TItem>>,
     InferNodeJson<TItem>[],
     InferNodeSeed<TItem>[]
 > & { readonly item: TItem };
 
 export type LoroMapNode<TValue extends AnySchemaNode> = SchemaNode<
     "loroMap",
-    LoroMap<Record<string, InferNodeStorage<TValue>>>,
+    LoroSchemaMap<Record<string, InferNodeStorage<TValue>>, Record<string, InferNodeJson<TValue>>>,
     Record<string, InferNodeJson<TValue>>,
     Record<string, InferNodeSeed<TValue>>
 > & { readonly value: TValue };
 
-export type LoroTextNode = SchemaNode<"loroText", LoroText, string, string>;
+export type LoroTextNode = SchemaNode<"loroText", LoroSchemaText, string, string>;
 export type LoroMovableListNode<TItem extends AnySchemaNode> = SchemaNode<
     "loroMovableList",
-    LoroMovableList<InferNodeStorage<TItem>>,
+    LoroSchemaMovableList<InferNodeStorage<TItem>, InferNodeJson<TItem>>,
     InferNodeJson<TItem>[],
     InferNodeSeed<TItem>[]
 > & { readonly item: TItem };
 export type LoroCounterNode = SchemaNode<"loroCounter", LoroCounter, number, number>;
-export type LoroTreeNode = SchemaNode<"loroTree", LoroTree, unknown, never>;
+export type LoroTreeNode = SchemaNode<"loroTree", LoroSchemaTree, unknown, never>;
 
 export const loroList = <TItem extends AnySchemaNode>(item: TItem): LoroListNode<TItem> => {
     assertNotOptional(item, "l.loroList item");

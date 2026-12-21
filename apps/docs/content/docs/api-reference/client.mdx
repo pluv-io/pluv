@@ -323,6 +323,8 @@ if (!result.success) {
 
 With `@pluv/crdt-yjs`, the runtime value is still a native `Y.Array` / `Y.Map` / `Y.Text`. The inferred TypeScript type is the schema overlay (`YjsSchemaArray`, `YjsSchemaMap`, `YjsSchemaText`), so `toJSON()` follows `y.schema` instead of Yjs `any`. Prefer inference from `getStorage("messages")`. The overlay’s second type argument is the JSON type, such as `Record<string, string>` for a map of strings.
 
+With `@pluv/crdt-loro`, the runtime value is still a native Loro container. The inferred TypeScript type is the schema overlay (`LoroSchemaList`, `LoroSchemaMap`, `LoroSchemaMovableList`, `LoroSchemaText`, `LoroSchemaTree`), so `toJSON()` follows `l.schema` instead of Loro `any`. Prefer inference from `getStorage("groceries")`. `LoroSchemaMap` follows Loro’s object generic: the first type argument is the storage object, such as `Record<string, LoroSchemaText>`, and the second is the JSON object, such as `Record<string, string>`.
+
 Declare top-level fields on the treaty with `y` from `@pluv/crdt-yjs/schema`. Create nested shared types at runtime with `yjs.yText`, `yjs.yMap`, and the other helpers on `@pluv/crdt-yjs` ([Yjs storage guide](/docs/guides/storage/yjs)). A JSON snapshot is [`getStorageJson`](/docs/api-reference/client#pluvroomgetstoragejson). A listener is [`subscribe.storage`](/docs/api-reference/client#pluvroomsubscribestorage).
 
 ```ts

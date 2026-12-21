@@ -110,3 +110,5 @@ The user-facing contract is `apps/docs/content/docs/guides/storage/edits.mdx`. T
 Kinds in `packages/crdt/src/schema`. Hydrate in `packages/crdt-yjs/src/schema/hydrate.ts` and `packages/crdt-loro/src/schema/hydrate.ts`. Encoded updates stay on `CrdtDocLike`. Leave Yjs and Loro imports in those two packages.
 
 Yjs schema storage inference lives in `packages/crdt-yjs/src/schema/nodes.ts` and uses the type overlays in `packages/crdt-yjs/src/schema/types.ts`. Those overlays keep runtime shares native and type `toJSON()` from the schema.
+
+Loro schema storage inference lives in `packages/crdt-loro/src/schema/nodes.ts` and uses the type overlays in `packages/crdt-loro/src/schema/types.ts`. Those overlays keep runtime containers native and type `toJSON()` from the schema.
