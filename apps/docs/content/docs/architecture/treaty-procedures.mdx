@@ -1,0 +1,20 @@
+---
+title: "Treaty procedures"
+description: "When a prepare call finishes, and when a server procedure call finishes"
+---
+
+A treaty procedure is defined once and called from the client or the server. [Treaty](/docs/guides/treaty) shows how to define and call one, including [`prepare`](/docs/guides/treaty#prepare) and [`transact`](/docs/guides/treaty#transact).
+
+## prepare
+
+A call from the client loads in the browser and syncs the update. The server applies those bytes and does not run `prepare` again. The client call returns before that write finishes. If `prepare` fails, nothing is written and the failure is logged.
+
+A host call is the same procedure run from your server. It loads there, and the call finishes after the write is sent to the room. If `prepare` fails, the call rejects and nothing is written. [Task sequencing](/docs/architecture/task-sequencing#off-the-line) shows how that wait sits among the other room tasks.
+
+## Server calls
+
+`room.server.presence` and `room.server.storage` send the procedure name and input to the server. The server runs its treaty and broadcasts the presence patch or storage update. Other clients apply the broadcast. They do not run the procedure.
+
+The call resolves when that work finishes, and rejects when the procedure fails or times out. The promise stays pending while the server runs. It does not resolve with `null` to mean the call is still waiting. [PluvRoom.server](/docs/api-reference/client#pluvroomserver) lists the timeouts and the other reject cases.
+
+The `onStorageEdits` edit for a storage call includes the caller's user, the operator when the caller is an operator, and the procedure name.

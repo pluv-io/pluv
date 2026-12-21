@@ -8,8 +8,11 @@ The user-facing explanation of how a room works (frames, snapshots, the hosted s
 - [`messages.mdx`](../../apps/docs/content/docs/architecture/messages.mdx)
 - [`task-sequencing.mdx`](../../apps/docs/content/docs/architecture/task-sequencing.mdx)
 - [`hosted.mdx`](../../apps/docs/content/docs/architecture/hosted.mdx)
+- [`storage-edits.mdx`](../../apps/docs/content/docs/architecture/storage-edits.mdx)
+- [`treaty-procedures.mdx`](../../apps/docs/content/docs/architecture/treaty-procedures.mdx)
+- [`operators.mdx`](../../apps/docs/content/docs/architecture/operators.mdx)
 
-The user-facing delivery rules for `onStorageEdits` are in [`edits.mdx`](../../apps/docs/content/docs/guides/storage/edits.mdx).
+The practical `onStorageEdits` guide is [`edits.mdx`](../../apps/docs/content/docs/guides/storage/edits.mdx).
 
 Read those files on whatever branch you have checked out. The site at [docs.pluv.io](https://docs.pluv.io/docs) can lag behind `main`.
 

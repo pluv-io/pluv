@@ -1,9 +1,9 @@
 ---
 title: "Storage Edits"
-description: "Receive each document change with onStorageEdits, including what is sent again and what can be left out"
+description: "Receive document changes with onStorageEdits"
 ---
 
-`onStorageEdits` is for an app that wants each document change, not only the latest saved copy. [Loading storage](/docs/guides/storage/loading) is enough when you save the document as the room goes away.
+`onStorageEdits` is for an app that wants document changes, not only the latest saved copy. [Loading storage](/docs/guides/storage/loading) is enough when you save the document as the room goes away. Delivery can send the same change again, and some changes can be left out.
 
 Pass the callback on `io.server()`. The room sends the document it loaded, then later changes, about once a second.
 
@@ -22,34 +22,6 @@ export const ioServer = io.server({
 });
 ```
 
-## What you receive
+Check `kind` before treating an entry as an edit. Store each `seq` once. The same `seq` can arrive again. Do not wait on this room from the callback.
 
-Each entry has a `kind` and a `seq`. Check `kind` before treating an entry as an edit.
-
-A `base` is the document loaded with the room. It has the encoded document and that document's state vector. An empty load has no base. A client that then seeds the room produces an edit.
-
-An `edit` is a later change. It has the encoded update, the end clocks of that update, and the user, operator, and procedure when the write came from a session or a storage call. A write with no session has those three as `null`.
-
-`seq` orders the entries for that room. The same `seq` is never used for a different change.
-
-## Delivery
-
-Returning means those bytes are stored on your side. There is no separate acknowledgment. The room still keeps an edit until its own snapshot contains that change, so the same `seq` and the same bytes can arrive again after a throw or a restart. Store a `seq` once.
-
-The snapshot is the full document. It does not stand in for a change this listener has not been given. An edit the saved document never contains is sent again on every wake for as long as that room id is kept. Later edits are still sent, and they stay stored, including one the snapshot already contains.
-
-A returned base is not kept. A later wake with no snapshot reads `getInitialStorage` again.
-
-The opening base, and any edit sent again on wake, runs before `register` finishes. Do not wait on this room from the callback. A throw there leaves `register` unfinished.
-
-A later copy of bytes the document already contains does not take another `seq`.
-
-## When a change can be left out
-
-Three cases can leave a change out of this listener.
-
-An update that arrives before the changes it depends on is reported only after those changes arrive. The part that already applied stays in the document. If the room closes before that update is admitted, it never appears here.
-
-Waiting updates past the document size limit can land in the document and still be left out.
-
-If the process dies before a change is recorded, that change is lost. The next start loads the previous snapshot without it. Closing the room on the same process still records a change that is already waiting.
+[Storage edits](/docs/architecture/storage-edits) describes [what each entry contains](/docs/architecture/storage-edits#what-you-receive), [when a change is sent again](/docs/architecture/storage-edits#delivery), and [when a change can be left out](/docs/architecture/storage-edits#when-a-change-can-be-left-out).

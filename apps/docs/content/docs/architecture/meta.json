@@ -1,4 +1,12 @@
 {
     "title": "Architecture",
-    "pages": ["concepts", "messages", "task-sequencing", "hosted"]
+    "pages": [
+        "concepts",
+        "messages",
+        "task-sequencing",
+        "hosted",
+        "storage-edits",
+        "treaty-procedures",
+        "operators"
+    ]
 }
