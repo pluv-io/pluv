@@ -12,6 +12,8 @@
 
 Package-local tests also run under `pnpm test`: `packages/treaty`, `packages/crdt`, `packages/crdt-yjs`, `packages/crdt-loro`, and `packages/cli`.
 
+`pnpm --filter pluv test` builds the CLI, then runs its Vitest suite. That suite includes `packages/cli/tests/dev/runDev.test.ts`, which starts `pluv dev` on a fixture, waits for the ready line, and connects a client. The room sees the config `env` map, keeps storage across an entry reload, and runs the reloaded procedure.
+
 Playwright (`tests/e2e/playwright.config.ts`) starts:
 
 | Server               | Port | Script                           |
@@ -52,6 +54,7 @@ Editors are only on some cells: Slate on node, node-redis, and cloudflare-sqlite
 | Cloudflare hibernation or DO storage     | `IORoom.hibernation.test.ts`, `CloudflarePlatform.persistence.test.ts`, then `pnpm test:yjs:cloudflare-sqlite`                                                                                         |
 | CRDT schema or hydrate                   | Package tests under `packages/crdt`, `packages/crdt-yjs`, and `packages/crdt-loro`, plus `IORoom.storageEdits.test.ts`, `IORoom.storageEdits.delivery.test.ts`, and `IORoom.storageEdits.loro.test.ts` |
 | An editor binding                        | The e2e cell that mounts that editor                                                                                                                                                                   |
+| `pluv dev`                               | `pnpm --filter pluv test`                                                                                                                                                                              |
 
 Storage delivery and hosted rooms also need `yjs/platform` (the facet) and `yjs/cloudflare-sqlite` (Durable Object hibernation) when that path is part of the change. `yjs/node` covers the in-process Node server only.
 

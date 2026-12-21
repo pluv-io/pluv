@@ -31,3 +31,6 @@ jobs:
 
             - name: Test
               run: pnpm test:unit
+
+            - name: CLI tests
+              run: pnpm exec turbo run test --filter=pluv
