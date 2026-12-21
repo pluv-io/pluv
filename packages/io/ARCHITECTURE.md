@@ -9,6 +9,8 @@ The user-facing explanation of how a room works (frames, snapshots, the hosted s
 - [`task-sequencing.mdx`](../../apps/docs/content/docs/architecture/task-sequencing.mdx)
 - [`hosted.mdx`](../../apps/docs/content/docs/architecture/hosted.mdx)
 
+The user-facing delivery rules for `onStorageEdits` are in [`edits.mdx`](../../apps/docs/content/docs/guides/storage/edits.mdx).
+
 Read those files on whatever branch you have checked out. The site at [docs.pluv.io](https://docs.pluv.io/docs) can lag behind `main`.
 
 ## Room vs session manager
