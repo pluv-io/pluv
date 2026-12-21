@@ -1,3 +1,3 @@
 export { CrdtYjsDoc } from "./CrdtYjsDoc";
-export { YjsSchema } from "./YjsSchema";
+export { YjsSchema, type YjsSchemaOptions } from "./YjsSchema";
 export { doc } from "./doc";
