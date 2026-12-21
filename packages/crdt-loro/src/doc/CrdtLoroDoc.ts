@@ -17,7 +17,7 @@ import {
 import { getLoroShare, hydrateTopLevel } from "../schema/hydrate";
 import type { InferLoroJson, InferLoroStorage } from "../schema/lSchema";
 import type { LoroSchema } from "./LoroSchema";
-import { PendingSpans } from "./PendingSpans";
+import { LoroSync } from "./LoroSync";
 
 const MAX_UNDO_STEPS = 100;
 const MERGE_INTERVAL_MS = 1_000;
@@ -39,9 +39,13 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
     public value: LoroDoc = new LoroDoc();
 
     #_importOrigin: string | null = null;
-    #_pendingSpans = new PendingSpans();
     #_schema: TSchema;
+    #_sync = new LoroSync();
     #_storage: InferLoroStorage<TSchema>;
+    #_subscriptions = new Map<
+        (params: DocSubscribeCallbackParams<LoroDoc, any, any>) => void,
+        () => void
+    >();
     #_undoManager: UndoManager | null = null;
 
     constructor(schema: TSchema, seed?: Record<string, unknown>, hydrate: boolean = false) {
@@ -89,10 +93,8 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
 
         if (!filtered.length) return this;
 
-        const [first] = filtered;
-
-        if (filtered.length === 1 && first) {
-            this.#_import(first, params.origin);
+        if (this.#_sync.shouldImportOneByOne(this.value, filtered.length)) {
+            for (const update of filtered) this.#_import(update, params.origin);
 
             return this;
         }
@@ -100,7 +102,13 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
         this.#_importOrigin = params.origin ?? null;
 
         try {
-            this.#_pendingSpans.record(this.value.importBatch(filtered));
+            if (this.#_sync.importBatch(this.value, filtered)) {
+                if (this.#_sync.hasPending) this.#_replaceFromBatch(filtered);
+            } else {
+                // importBatch can apply some updates and still throw. Reimport one
+                // by one so a later snapshot still replaces and a stale update is skipped.
+                for (const update of filtered) this.#_import(update, params.origin);
+            }
         } finally {
             this.#_importOrigin = null;
         }
@@ -160,19 +168,11 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
     }
 
     public encodeDiff(stateVector: string): string {
-        if (!stateVector) return fromUint8Array(this.value.export({ mode: "update" }));
-
-        const from = VersionVector.decode(toUint8Array(stateVector));
-
-        try {
-            return fromUint8Array(this.value.export({ mode: "update", from }));
-        } finally {
-            from.free();
-        }
+        return this.#_sync.diff(this.value, stateVector, this.getEncodedState());
     }
 
     public getEncodedState(): string {
-        return fromUint8Array(this.value.export({ mode: "snapshot" }));
+        return this.#_sync.encode(this.value, this.#_schema.encodedState.mode);
     }
 
     public getStateVector(): string {
@@ -235,7 +235,7 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
     }
 
     public hasPending(): boolean {
-        return this.#_pendingSpans.isPending;
+        return this.#_sync.hasPending;
     }
 
     public canDetectPending(): boolean {
@@ -309,7 +309,38 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
             >,
         ) => void,
     ): () => void {
+        this.#_subscriptions.set(listener, this.#_listen(listener));
+
+        return () => {
+            this.#_subscriptions.get(listener)?.();
+            this.#_subscriptions.delete(listener);
+        };
+    }
+
+    #_import(update: Uint8Array, origin?: string): void {
+        const previousOrigin = this.#_importOrigin;
+
+        this.#_importOrigin = origin ?? previousOrigin;
+
+        try {
+            if (this.#_sync.importUpdate(this.value, update)) this.#_replaceWithSnapshot(update);
+        } finally {
+            this.#_importOrigin = previousOrigin;
+        }
+    }
+
+    #_listen(
+        listener: (
+            params: DocSubscribeCallbackParams<
+                LoroDoc,
+                InferLoroStorage<TSchema>,
+                InferLoroJson<TSchema>
+            >,
+        ) => void,
+    ): () => void {
         return this.value.subscribe((event) => {
+            if (!this.#_subscriptions.has(listener)) return;
+
             const from = this.value.frontiersToVV(event.from);
             let update: string;
 
@@ -333,13 +364,49 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
         });
     }
 
-    #_import(update: Uint8Array, origin?: string): void {
-        this.#_importOrigin = origin ?? null;
+    #_replaceFromBatch(updates: readonly Uint8Array[]): void {
+        const snapshot = this.#_sync.snapshotToReplace(this.value, updates);
 
-        try {
-            this.#_pendingSpans.record(this.value.import(update));
-        } finally {
-            this.#_importOrigin = null;
+        if (!snapshot) return;
+
+        this.#_replaceWithSnapshot(snapshot);
+
+        for (const update of updates) {
+            if (update !== snapshot) this.#_import(update, this.#_importOrigin ?? undefined);
+        }
+    }
+
+    #_replaceWithSnapshot(update: Uint8Array): void {
+        for (const unsubscribe of this.#_subscriptions.values()) unsubscribe();
+
+        const listeners = [...this.#_subscriptions.keys()];
+
+        this.#_subscriptions.clear();
+        this.#_sync.clearPending();
+        this.value = new LoroDoc();
+        this.#_sync.recordImport(this.value, update);
+
+        if (Object.keys(this.#_storage).length) {
+            this.#_storage = Object.entries(this.#_schema.shape).reduce((acc, [key, node]) => {
+                Object.assign(acc, { [key]: getLoroShare(this.value, key, node.kind) });
+                return acc;
+            }, {} as InferLoroStorage<TSchema>);
+            this.track();
+        }
+
+        for (const listener of listeners) {
+            this.#_subscriptions.set(listener, this.#_listen(listener));
+        }
+
+        const encoded = fromUint8Array(update);
+
+        for (const listener of listeners) {
+            listener({
+                doc: this,
+                local: false,
+                origin: this.#_importOrigin,
+                update: encoded,
+            });
         }
     }
 

@@ -62,3 +62,14 @@ When running on Node.js (e.g. with `@pluv/platform-node`), import `@pluv/crdt-lo
 ## Cloudflare Workers
 
 Import `@pluv/crdt-loro` normally in Workers. Wrangler resolves the `workerd` condition to the bundler build automatically. No wrangler alias is required.
+
+## Persistence encoding
+
+`getEncodedState()` writes a full Loro snapshot by default. When another store already keeps the operation log, call `shallowEncodedState()` on the schema so the room blob drops history before the current frontiers. After a shallow reload, an empty or older peer receives a snapshot instead of a history diff. A local copy that cannot merge that snapshot is replaced, and edits that exist only on that copy are not kept. A stale IndexedDB backlog that is behind the shallow start is skipped the same way:
+
+```ts
+import { json } from "@pluv/crdt/schema";
+import { l } from "@pluv/crdt-loro/schema";
+
+const storage = l.schema({ messages: l.loroList(json.string()) }).shallowEncodedState();
+```

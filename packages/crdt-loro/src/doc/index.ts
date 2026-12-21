@@ -1,3 +1,8 @@
 export { CrdtLoroDoc } from "./CrdtLoroDoc";
-export { LoroSchema } from "./LoroSchema";
+export {
+    LoroSchema,
+    type LoroEncodedStateSettings,
+    type LoroEncodedStateMode,
+    type LoroSchemaOptions,
+} from "./LoroSchema";
 export { doc } from "./doc";
