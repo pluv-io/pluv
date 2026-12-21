@@ -258,6 +258,7 @@ treaty.procedure.storage.resolve((_input, { storage: docStorage }) => {
     // @ts-expect-error object arrays reject incomplete objects
     docStorage.profiles.push([{ id: "1" }]);
     // @ts-expect-error nested map arrays reject plain objects
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- intentional invalid object for the type assertion
     docStorage.messages.push([{ message: "hello" }]);
     // @ts-expect-error nested map values are strings
     message.set("message", 1);

@@ -644,6 +644,7 @@ nestedTreaty.procedure.storage.resolve((_input, { storage: nestedDocStorage }) =
     // @ts-expect-error nested maps only accept string values
     first.set("message", 1);
     // @ts-expect-error nested arrays only accept schema maps
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- intentional invalid object for the type assertion
     nestedDocStorage.messages.push([{ message: "hello" }]);
     // @ts-expect-error nested chat values must be YText shares
     nestedDocStorage.chats.set("chat5", "plain");
