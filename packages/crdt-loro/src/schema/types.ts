@@ -5,6 +5,9 @@ export interface LoroSchemaList<TItem, TJson = TItem> extends LoroList<TItem> {
     getAttached(): undefined | LoroSchemaList<TItem, TJson>;
 }
 
+// getAttached() and entries() stay on Loro's signatures. Narrowing them makes a
+// native container fail `satisfies` this overlay. LoroMovableList.getAttached()
+// is typed as LoroList, so it cannot return LoroSchemaMovableList.
 export interface LoroSchemaMovableList<TItem, TJson = TItem> extends LoroMovableList<TItem> {
     toJSON(): Array<TJson>;
 }
