@@ -1,0 +1,16 @@
+---
+title: "Operators"
+description: "What an operator token keeps, and how operator sockets count in a room"
+---
+
+An operator joins the same room WebSocket with a different JWT kind. [Authorization](/docs/guides/authorization#owner-operator-sessions) shows how to mint that token.
+
+`email` is passed to `onGetOperator` while minting, then dropped. It is not stored on the token, the session, or room events.
+
+`register` reads `user` and `operator` from the token. The hook does not run again. A token stays valid until it expires. An open socket keeps that answer until it disconnects. The websocket is not tied to the token lifetime.
+
+`maxConnections` and room lifetime count every open socket, including operators. Default `connectionCount` and `userCount` stay users. An open operator socket uses a slot and holds the room after the last user leaves.
+
+Default `listUsers`, `getOthers`, `useOthers`, `getRoomStats`, and `useRoomStats` stay users. Pass `{ kinds: ["operator"] }` or `{ kinds: ["user", "operator"] }` to include operators. A single person is `getOther` or `useOther` with that user's id. Pass `{ kind: "operator" }` for the operator. Omit `kind` and a person who is only an operator is null.
+
+Treaty resolvers still receive the mapped `user`. Operators also get `operator`. An access check on `user.id` sees that mapped identity. Prefer derived ids that do not collide with live users, unless the owner is the same person in two tabs. Those are still two kinds, and presence is not shared.
