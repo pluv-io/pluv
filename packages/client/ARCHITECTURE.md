@@ -78,6 +78,7 @@ Reconnect backoff is clamped between 1 second and 60 seconds.
 - Keep the heartbeat payload as that stable string. A structured send that changes the bytes will miss the Cloudflare auto-response.
 - `disconnect` must stay `Closed`. Reconnect logic that treats every close as retry will fight a user who left the room.
 - Storage-store updates are sent inside `$initializeSession` and applied again from `$storageReceived` when `changeKind` says the server already has a doc. Read both paths before changing either.
+- A Loro shallow snapshot can reject a stale IndexedDB update whose history was trimmed. The local doc keeps the server snapshot.
 
 ## Where to start
 
