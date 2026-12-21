@@ -114,13 +114,9 @@ If you pass `{ transact: false }` and commit after `resolve` returns, the storag
 
 ## prepare
 
-`prepare` runs where you called the procedure, and it can be async. It receives the parsed input, the user, the operator, and the presence snapshot. It does not receive the document.
+Use `prepare` for async work before the document changes. It can be async. It receives the parsed input, the user, the operator, and the presence snapshot. It does not receive the document.
 
-`resolve` stays synchronous. Its third argument is whatever `prepare` returned.
-
-A call from the client loads in the browser and syncs the update. The server applies those bytes and does not run `prepare` again. The client call returns before that write finishes.
-
-A host call is the same procedure run from your server. It loads there, and the call finishes after the write is sent to the room. If `prepare` fails, the call rejects and nothing is written.
+`resolve` stays synchronous. Its third argument is whatever `prepare` returned. Edit the document in `resolve`.
 
 ```ts
 const addMessage = t.procedure.storage
@@ -137,9 +133,13 @@ const addMessage = t.procedure.storage
 room.storage.addMessage({ text: "hello" });
 ```
 
+`prepare` runs where you called the procedure. A client call runs it in the browser and returns before the server write finishes. A host call runs it on your server and finishes after the write is sent to the room. If `prepare` fails, nothing is written. A host call rejects. A client call has already returned, and the failure is logged.
+
+[Treaty procedures](/docs/architecture/treaty-procedures#prepare) describes that timing in more detail.
+
 ## Run a procedure on the server
 
-`room.presence` and `room.storage` run the resolver in the browser. `room.server.presence` and `room.server.storage` send the procedure name and input to the server. The server runs its treaty and broadcasts the presence patch or storage update. The call resolves when that work finishes, and rejects when the procedure fails or times out (10s presence, 60s storage). The promise stays pending while the server runs; it does not resolve with `null` to mean "still waiting."
+`room.presence` and `room.storage` run the resolver in the browser. `room.server.presence` and `room.server.storage` send the procedure name and input to the server.
 
 Use this when the browser should not bundle the resolvers. Keep `createClient<typeof ioServer>()` so the procedure names and inputs stay typed. The client treaty can omit `.router()` when those calls go through `room.server`.
 
@@ -148,7 +148,7 @@ await room.server.presence.select({ id: "item-1" });
 await room.server.storage.addMessage({ text: "hello" });
 ```
 
-Other clients apply the broadcast. They do not run the procedure. The `onStorageEdits` edit for a storage call still includes the caller's user, the operator when the caller is an operator, and the procedure name.
+[Treaty procedures](/docs/architecture/treaty-procedures#server-calls) describes when the call finishes. [PluvRoom.server](/docs/api-reference/client#pluvroomserver) lists the timeouts.
 
 ## Proxies
 

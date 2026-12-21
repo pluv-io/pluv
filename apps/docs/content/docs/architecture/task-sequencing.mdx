@@ -25,7 +25,7 @@ sequenceDiagram
 
 ## Off the line
 
-A slow task still has to write its frames in order. If it stayed on the line while it waited, nothing else could run. The usual case is a host call that loads storage in [`prepare`](/docs/guides/treaty). The task waits until it reaches the front, starts the load, and steps off. The load keeps going. Tasks that arrive during that wait run to completion, and their frames are written.
+A slow task still has to write its frames in order. If it stayed on the line while it waited, nothing else could run. The usual case is a host call that loads storage in [`prepare`](/docs/architecture/treaty-procedures#prepare). The task waits until it reaches the front, starts the load, and steps off. The load keeps going. Tasks that arrive during that wait run to completion, and their frames are written.
 
 When the load finishes, those frames are not written on the spot. The session manager adds a new task for the write, behind whatever is already running. In the diagram below, another task is already running when the load finishes, so the write waits until that task has written its own frames. A task that arrives after the load has finished waits behind this write.
 
