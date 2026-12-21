@@ -202,6 +202,7 @@ For treaty storage, `LoadedStorage.generation` is captured when `prepare` starts
 - Leave the rejection swallow on `SerialQueue`'s tail. The caller promise is what surfaces the error.
 - On Cloudflare, `platform.keepAlive` keeps the isolate up for snapshots, retries, and listener promises.
 - The supervisor isolate outlives the user facet. Failed frame delivery goes to `_unsent` on the session manager.
+- `facets.get("user")` reuses a running facet and ignores a new startup callback. When the module version changes, the supervisor stores that version and calls `facets.abort("user")` so the next get loads the new code. The facet name stays `user`, so SQLite is kept.
 - On Cloudflare Durable Objects, `$ping` and `$pong` are answered by the DO auto-response in `CloudflarePlatform`, not by a room procedure.
 - `createIO().platform(...)` must return a new platform instance every time (`AbstractPlatform._initialize`).
 - Host storage reads wait on `_storageWrites` so they see prepared treaty writes.

@@ -19,6 +19,7 @@ export { COMPATIBILITY_DATE } from "../constants";
 
 const GARBAGE_COLLECT_INTERVAL_MS = 30_000;
 const LIMITS_KEY = "limits";
+const MODULE_VERSION_KEY = "module-version";
 
 export type RoomSupervisorBindings = {
     LOADER: WorkerLoader;
@@ -233,6 +234,18 @@ export const createRoomSupervisor = <TEnv extends RoomSupervisorBindings>(
 
             void ctx.blockConcurrencyWhile(async () => {
                 this.#limits = (await ctx.storage.get<PluvIOLimits>(LIMITS_KEY)) ?? null;
+
+                const previous = await ctx.storage.get<string>(MODULE_VERSION_KEY);
+
+                // A running facet keeps its loaded class. Abort it when the module
+                // version changes so the next get() starts the new code on the same SQLite.
+                if (previous && previous !== config.version) {
+                    ctx.facets.abort("user", new Error("Room module reloaded."));
+                }
+
+                if (previous !== config.version) {
+                    await ctx.storage.put(MODULE_VERSION_KEY, config.version);
+                }
             });
 
             const platform = platformCloudflare()().initialize({
