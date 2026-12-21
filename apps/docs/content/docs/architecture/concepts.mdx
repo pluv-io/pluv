@@ -42,6 +42,6 @@ A snapshot writes the whole document into the server's storage. The document cli
 
 The room calls `getInitialStorage` only when the server's storage has no document.
 
-This is a different write from the one an app configures for its own database. `onStorageSnapshot` runs after the document is written to the server's storage. `onStorageDestroyed` runs when the document is about to be destroyed. Those listeners are where the app keeps its own copy. The snapshot does not wait for `onStorageSnapshot`. [Loading storage](/docs/guides/storage/loading) shows those listeners. `onStorageEdits` reports each change. [Storage edits](/docs/guides/storage/edits) describes that listener.
+This is a different write from the one an app configures for its own database. `onStorageSnapshot` runs after the document is written to the server's storage. `onStorageDestroyed` runs when the document is about to be destroyed. Those listeners are where the app keeps its own copy. The snapshot does not wait for `onStorageSnapshot`. [Loading storage](/docs/guides/storage/loading) shows those listeners. `onStorageEdits` reports each change. [Storage edits](/docs/architecture/storage-edits) describes that listener.
 
 While clients are still connected, the snapshot also sends a broadcast frame for a change they have not received yet. [Messages](/docs/architecture/messages#snapshot) shows when that write waits.

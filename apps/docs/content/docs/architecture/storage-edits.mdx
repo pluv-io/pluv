@@ -1,0 +1,38 @@
+---
+title: "Storage edits"
+description: "What onStorageEdits receives, when a change is sent again, and when a change can be left out"
+---
+
+`onStorageEdits` reports the document loaded with the room, then later changes. [Storage edits](/docs/guides/storage/edits) shows how to register the callback.
+
+## What you receive
+
+Each entry has a `kind` and a `seq`. Check `kind` before treating an entry as an edit.
+
+A `base` is the document loaded with the room. It has the encoded document and that document's state vector. An empty load has no base. A client that then seeds the room produces an edit.
+
+An `edit` is a later change. It has the encoded update, the end clocks of that update, and the user, operator, and procedure when the write came from a session or a storage call. A write with no session has those three as `null`.
+
+`seq` orders the entries for that room. The same `seq` is never used for a different change.
+
+## Delivery
+
+Returning means those bytes are stored on your side. There is no separate acknowledgment. The room still keeps an edit until its own snapshot contains that change, so the same `seq` and the same bytes can arrive again after a throw or a restart. Store a `seq` once.
+
+The snapshot is the full document. It does not stand in for a change this listener has not been given. An edit the saved document never contains is sent again on every wake for as long as that room id is kept. Later edits are still sent, and they stay stored, including one the snapshot already contains.
+
+A returned base is not kept. A later wake with no snapshot reads `getInitialStorage` again.
+
+The opening base, and any edit sent again on wake, runs before `register` finishes. Do not wait on this room from the callback. A throw there leaves `register` unfinished.
+
+A later copy of bytes the document already contains does not take another `seq`.
+
+## When a change can be left out
+
+Three cases can leave a change out of this listener.
+
+An update that arrives before the changes it depends on is reported only after those changes arrive. The part that already applied stays in the document. If the room closes before that update is admitted, it never appears here.
+
+Waiting updates past the document size limit can land in the document and still be left out.
+
+If the process dies before a change is recorded, that change is lost. The next start loads the previous snapshot without it. Closing the room on the same process still records a change that is already waiting.

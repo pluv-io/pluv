@@ -128,7 +128,7 @@ Creates a `PluvServer` that will create rooms to register your websockets to.
 
 In the example below, not all event listeners are available for all platforms. Refer to the TypeScript intellisense for your selected platform when defining your server to know which you can use.
 
-`onStorageEdits` reports document changes. [Storage edits](/docs/guides/storage/edits) describes delivery.
+`onStorageEdits` reports document changes. [Storage edits](/docs/guides/storage/edits) shows the callback. [Storage edit delivery](/docs/architecture/storage-edits) describes when a change is sent again.
 
 ```ts
 const router = io.router({ /* ... */ });
