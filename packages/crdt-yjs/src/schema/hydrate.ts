@@ -3,6 +3,7 @@ import {
     assertJsonValue,
     flattenObjectShape,
     isJsonKind,
+    isJsonSchema,
     isUnseedableKind,
     pickUnionOption,
     unwrapOptional,
@@ -71,6 +72,10 @@ export const hydrateValue = (node: AnySchemaNode, json: unknown): unknown => {
     }
 
     if (current.kind === "record") {
+        if (!isJsonSchema(current)) {
+            throw new CrdtSchemaError("JSON record values must be JSON schema");
+        }
+
         assertJsonValue(current, json, "JSON record");
         const value = (current as AnySchemaNode & { value: AnySchemaNode }).value;
         return Object.entries(json as Record<string, unknown>).reduce<Record<string, unknown>>(

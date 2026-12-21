@@ -3,6 +3,7 @@ import { json } from "@pluv/crdt/schema";
 import { loro } from "@pluv/crdt-loro";
 import {
     l,
+    type InferLoroJson,
     type InferLoroStorage,
     type LoroSchemaList,
     type LoroSchemaMap,
@@ -27,12 +28,17 @@ const storage = l.schema({
             name: json.string(),
         }),
     ),
-    messages: l.loroList(l.loroMap(json.string())),
+    messages: l.loroList(
+        l.loroMap({
+            message: json.string(),
+            name: json.string(),
+        }),
+    ),
     nestedLists: l.loroList(l.loroList(json.string())),
-    mixed: l.loroList(json.$union([json.string(), l.loroMap(json.number())])),
-    chats: l.loroMap(l.loroText()),
-    meta: l.loroMap(json.string()),
-    nestedMaps: l.loroMap(l.loroMap(json.number())),
+    mixed: l.loroList(json.$union([json.string(), l.loroMap(json.record(json.number()))])),
+    chats: l.loroMap(json.record(l.loroText())),
+    meta: l.loroMap(json.record(json.string())),
+    nestedMaps: l.loroMap(json.record(l.loroMap(json.record(json.number())))),
     title: l.loroText(),
     todos: l.loroMovableList(json.string()),
     score: l.loroCounter(),
@@ -40,15 +46,17 @@ const storage = l.schema({
 });
 
 type Storage = InferLoroStorage<typeof storage>;
+type StorageJson = InferLoroJson<typeof storage>;
 type Profile = Storage["profiles"] extends LoroSchemaList<infer TItem, unknown> ? TItem : never;
+type MessageMap = LoroSchemaMap<
+    { message: string; name: string },
+    { message: string; name: string }
+>;
 
 expectTypeOf<Storage["groceries"]>().toEqualTypeOf<LoroSchemaList<string, string>>();
 expectTypeOf<Storage["counts"]>().toEqualTypeOf<LoroSchemaList<number, number>>();
 expectTypeOf<Storage["messages"]>().toEqualTypeOf<
-    LoroSchemaList<
-        LoroSchemaMap<Record<string, string>, Record<string, string>>,
-        Record<string, string>
-    >
+    LoroSchemaList<MessageMap, { message: string; name: string }>
 >();
 expectTypeOf<Storage["nestedLists"]>().toEqualTypeOf<
     LoroSchemaList<LoroSchemaList<string, string>, string[]>
@@ -93,7 +101,7 @@ treaty.procedure.storage.resolve((_input, { storage: docStorage }) => {
     docStorage.groceries satisfies LoroList<string>;
     docStorage.meta satisfies LoroMap<Record<string, string>>;
     docStorage.title satisfies LoroText;
-    docStorage.messages satisfies LoroList<LoroMap<Record<string, string>>>;
+    docStorage.messages satisfies LoroList<LoroMap<{ message: string; name: string }>>;
     docStorage.chats satisfies LoroMap<Record<string, LoroText>>;
     docStorage.todos satisfies LoroMovableList<string>;
     docStorage.score satisfies LoroCounter;
@@ -121,28 +129,30 @@ treaty.procedure.storage.resolve((_input, { storage: docStorage }) => {
     expectTypeOf(docStorage.profiles.get(0).name).toEqualTypeOf<string>();
     expectTypeOf(docStorage.profiles.toJSON()[0]).toExtend<Profile | undefined>();
 
-    const nativeMessage = loro.loroMap([["message", "hello"]]);
-    const helperMessage = loro.loroMap([
-        ["message", "hello"],
-        ["name", "ada"],
-    ]);
-    nativeMessage satisfies LoroSchemaMap<Record<string, string>, Record<string, string>>;
-    helperMessage satisfies LoroSchemaMap<Record<string, string>, Record<string, string>>;
-    expectTypeOf(nativeMessage).toExtend<
-        LoroSchemaMap<Record<string, string>, Record<string, string>>
-    >();
-    expectTypeOf(helperMessage).toExtend<
-        LoroSchemaMap<Record<string, string>, Record<string, string>>
-    >();
+    const nativeMessage = loro.loroMap({ message: "hello", name: "ada" });
+    const helperMessage = loro.loroMap({
+        message: "hello",
+        name: "ada",
+    });
+    nativeMessage satisfies MessageMap;
+    helperMessage satisfies MessageMap;
+    expectTypeOf(nativeMessage).toExtend<MessageMap>();
+    expectTypeOf(helperMessage).toExtend<MessageMap>();
     docStorage.messages.pushContainer(helperMessage);
     docStorage.messages.pushContainer(nativeMessage);
     docStorage.messages.insertContainer(0, nativeMessage);
     const message = docStorage.messages.get(0);
-    message satisfies LoroMap<Record<string, string>>;
+    message satisfies LoroMap<{ message: string; name: string }>;
     message.set("message", "updated");
     expectTypeOf(message.get("message")).toEqualTypeOf<string>();
-    expectTypeOf(message.toJSON()).toEqualTypeOf<Record<string, string>>();
-    expectTypeOf(docStorage.messages.toJSON()).toEqualTypeOf<Record<string, string>[]>();
+    expectTypeOf(message.get("name")).toEqualTypeOf<string>();
+    expectTypeOf(message.toJSON()).toEqualTypeOf<{ message: string; name: string }>();
+    expectTypeOf(message.keys()).toEqualTypeOf<Array<"message" | "name">>();
+    expectTypeOf(docStorage.messages.toJSON()).toEqualTypeOf<{ message: string; name: string }[]>();
+    // @ts-expect-error closed maps reject unknown keys
+    message.get("missing");
+    // @ts-expect-error closed maps reject unknown keys
+    message.set("role", "admin");
 
     const helperList = loro.loroList(["a"]);
     const nativeList = new LoroList<string>();
@@ -290,8 +300,8 @@ const room = client.createRoom("schema-room");
 
 expectTypeOf(room.getStorage("groceries")).toEqualTypeOf<LoroSchemaList<string, string> | null>();
 expectTypeOf(room.getStorage("messages")).toEqualTypeOf<LoroSchemaList<
-    LoroSchemaMap<Record<string, string>, Record<string, string>>,
-    Record<string, string>
+    MessageMap,
+    { message: string; name: string }
 > | null>();
 expectTypeOf(room.getStorage("chats")).toEqualTypeOf<LoroSchemaMap<
     Record<string, LoroSchemaText>,
@@ -304,6 +314,12 @@ expectTypeOf(room.getStorage("todos")).toEqualTypeOf<LoroSchemaMovableList<
 > | null>();
 expectTypeOf(room.getStorage("score")).toEqualTypeOf<LoroCounter | null>();
 expectTypeOf(room.getStorage("tree")).toEqualTypeOf<LoroSchemaTree | null>();
+expectTypeOf(room.getStorageJson()).toEqualTypeOf<StorageJson | null>();
+expectTypeOf(room.getStorageJson("messages")).toEqualTypeOf<
+    { message: string; name: string }[] | null
+>();
+expectTypeOf<StorageJson["messages"]>().toEqualTypeOf<{ message: string; name: string }[]>();
+expectTypeOf<StorageJson["chats"]>().toEqualTypeOf<Record<string, string>>();
 
 const groceries = room.getStorage("groceries");
 if (groceries) {
@@ -336,8 +352,8 @@ const todosField = useStorageField("todos");
 
 expectTypeOf(groceriesField[1]).toEqualTypeOf<LoroSchemaList<string, string> | null>();
 expectTypeOf(messagesField[1]).toEqualTypeOf<LoroSchemaList<
-    LoroSchemaMap<Record<string, string>, Record<string, string>>,
-    Record<string, string>
+    MessageMap,
+    { message: string; name: string }
 > | null>();
 expectTypeOf(chatsField[1]).toEqualTypeOf<LoroSchemaMap<
     Record<string, LoroSchemaText>,
@@ -354,8 +370,10 @@ if (groceriesField[1]) {
 }
 
 if (messagesField[1]) {
-    messagesField[1].get(0) satisfies LoroMap<Record<string, string>>;
+    messagesField[1].get(0) satisfies LoroMap<{ message: string; name: string }>;
     messagesField[1].get(0).set("message", "updated");
     // @ts-expect-error nested field maps reject numbers
     messagesField[1].get(0).set("message", 1);
+    // @ts-expect-error nested field maps reject unknown keys
+    messagesField[1].get(0).set("role", "admin");
 }

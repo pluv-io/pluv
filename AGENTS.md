@@ -111,4 +111,4 @@ Kinds in `packages/crdt/src/schema`. Hydrate in `packages/crdt-yjs/src/schema/hy
 
 Yjs schema storage inference lives in `packages/crdt-yjs/src/schema/nodes.ts` and uses the type overlays in `packages/crdt-yjs/src/schema/types.ts`. Those overlays keep runtime shares native and type `toJSON()` from the schema.
 
-Loro schema storage inference lives in `packages/crdt-loro/src/schema/nodes.ts` and uses the type overlays in `packages/crdt-loro/src/schema/types.ts`. Those overlays keep runtime containers native and type `toJSON()` from the schema.
+Loro schema storage inference lives in `packages/crdt-loro/src/schema/nodes.ts` and uses the type overlays in `packages/crdt-loro/src/schema/types.ts`. Those overlays keep runtime containers native and type `toJSON()` from the schema. `l.loroMap` takes `json.record(...)` for a dictionary, including nested containers, or a closed object shape. `json.record` may hold CRDT nodes; `json.array` and `json.object` stay JSON-only. Hydrate and `fromJSON` in `packages/crdt-loro/src/schema` handle those forms.

@@ -14,7 +14,7 @@ export interface LoroSchemaMap<
     TJson extends Record<string, unknown> = T,
 > extends LoroMap<T> {
     toJSON(): TJson;
-    keys(): string[];
+    keys(): Array<keyof T & string>;
     values(): Array<T[keyof T]>;
 }
 

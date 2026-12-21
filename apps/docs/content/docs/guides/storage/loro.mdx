@@ -199,7 +199,9 @@ transact((tx) => {
 
 It isn't so uncommon to want to create a nested structure containing multiple Loro container types. Declare the nested shape on `l.schema`. JSON seeds stay JSON. Nested CRDT nodes are constructed from that seed at hydrate time.
 
-To declare a top-level container type on the `LoroDoc`, use `l.loroList`, `l.loroMap`, `l.loroText`, and the other schema helpers on `l.schema`. JSON-only leaves use `json` from `@pluv/crdt/schema`.
+To declare a top-level container type on the `LoroDoc`, use `l.loroList`, `l.loroMap`, `l.loroText`, and the other schema helpers on `l.schema`. JSON leaves use `json` from `@pluv/crdt/schema`. `json.record` may also hold a CRDT node so a dictionary map can nest containers.
+
+`l.loroMap` follows Loro’s object generic. Use `json.record(...)` for a dictionary, including nested containers such as `l.loroMap(json.record(l.loroText()))`. Use a closed object shape when the keys are known, such as `l.loroMap({ message: json.string(), name: json.string() })`.
 
 ```ts
 import { createClient } from "@pluv/client";
