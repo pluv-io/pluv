@@ -1,3 +1,4 @@
+// oxlint-disable turbo/no-undeclared-env-vars -- fixture keys for copyRoomEnv, not turbo task env
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { copyRoomEnv } from "../../src/room/copyRoomEnv";
 
