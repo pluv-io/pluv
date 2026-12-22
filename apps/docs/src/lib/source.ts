@@ -1,8 +1,20 @@
 import { loader } from "fumadocs-core/source";
-import { docs } from "collections/server";
+import { metaSchema, pageSchema } from "fumadocs-core/source/schema";
+import { defineDocs } from "fumadocs-mdx/macro";
 import { docsRoute } from "./shared";
 
-export const source = loader({
-    source: docs.toFumadocsSource(),
+const docs = defineDocs({
+    dir: "content/docs",
+    docs: {
+        schema: pageSchema,
+    },
+    meta: {
+        schema: metaSchema,
+    },
+});
+
+export const docsClient = docs.client();
+
+export const source = loader(docs.toFumadocsSource(), {
     baseUrl: docsRoute,
 });

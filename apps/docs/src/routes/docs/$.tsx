@@ -3,12 +3,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { useFumadocsLoader } from "fumadocs-core/source/client";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
-import { Suspense } from "react";
-import browserCollections from "collections/browser";
+import { Suspense, use } from "react";
 import { getMDXComponents } from "@/components/mdx";
 import { baseOptions } from "@/lib/layout.shared";
 import { createPageHead } from "@/lib/seo";
-import { source } from "@/lib/source";
+import { docsClient, source } from "@/lib/source";
 
 const serverLoader = createServerFn({
     method: "GET",
@@ -27,20 +26,6 @@ const serverLoader = createServerFn({
         };
     });
 
-const clientLoader = browserCollections.docs.createClientLoader({
-    component: ({ toc, frontmatter, default: MDX }) => {
-        return (
-            <DocsPage toc={toc}>
-                <DocsTitle>{frontmatter.title}</DocsTitle>
-                <DocsDescription className="text-sm">{frontmatter.description}</DocsDescription>
-                <DocsBody className="prose-sm">
-                    <MDX components={getMDXComponents()} />
-                </DocsBody>
-            </DocsPage>
-        );
-    },
-});
-
 export const Route = createFileRoute("/docs/$")({
     component: () => {
         return <Page />;
@@ -48,7 +33,7 @@ export const Route = createFileRoute("/docs/$")({
     loader: async ({ params }) => {
         const slugs = params._splat?.split("/") ?? [];
         const data = await serverLoader({ data: slugs });
-        await clientLoader.preload(data.path);
+        await docsClient.getPage(data.path)?.preload();
         return data;
     },
     head: ({ loaderData }) => {
@@ -63,12 +48,44 @@ export const Route = createFileRoute("/docs/$")({
     },
 });
 
+const DocsPageContent = ({
+    path,
+    title,
+    description,
+}: {
+    path: string;
+    title: string;
+    description?: string;
+}) => {
+    const page = docsClient.getPage(path);
+    if (!page) throw new Error(`unknown page: ${path}`);
+
+    const { toc } = use(page.load());
+    const MDX = page.body;
+
+    return (
+        <DocsPage toc={toc}>
+            <DocsTitle>{title}</DocsTitle>
+            <DocsDescription className="text-sm">{description}</DocsDescription>
+            <DocsBody className="prose-sm">
+                <MDX components={getMDXComponents()} />
+            </DocsBody>
+        </DocsPage>
+    );
+};
+
 const Page = () => {
     const data = useFumadocsLoader(Route.useLoaderData());
 
     return (
         <DocsLayout {...baseOptions()} tree={data.pageTree} sidebar={{ className: "text-xs" }}>
-            <Suspense>{clientLoader.useContent(data.path)}</Suspense>
+            <Suspense>
+                <DocsPageContent
+                    path={data.path}
+                    title={data.title}
+                    description={data.description}
+                />
+            </Suspense>
         </DocsLayout>
     );
 };

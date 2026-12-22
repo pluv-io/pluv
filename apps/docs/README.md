@@ -31,7 +31,7 @@ Open:
 | `deploy:prod`    | Same as `deploy`                                     |
 | `deploy:staging` | Build and deploy to staging (`staging.docs.pluv.io`) |
 | `cf:typegen`     | Generate Cloudflare Workers env/runtime types        |
-| `typecheck`      | Run `cf:typegen`, generate MDX types, run `tsc`      |
+| `typecheck`      | Run `cf:typegen` and `tsc`                           |
 | `lint`           | Run ESLint                                           |
 
 ## Deploy
