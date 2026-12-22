@@ -791,6 +791,8 @@ export class IORoom<T extends IODefs = IODefs>
                 } finally {
                     this._teardown = null;
                 }
+
+                return;
             };
 
             return { uninitialize };

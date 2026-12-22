@@ -33,10 +33,10 @@
         "@pluv/types": "workspace:^"
     },
     "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261203.1",
+        "@cloudflare/workers-types": "^5.20261217.1",
         "@pluv/tsconfig": "workspace:^",
-        "tsdown": "^0.23.8",
-        "typescript": "7.1.0-beta"
+        "tsdown": "^0.23.11",
+        "typescript": "7.1.2"
     },
     "exports": {
         ".": "./dist/index.mjs",

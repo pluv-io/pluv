@@ -35,13 +35,13 @@
     },
     "devDependencies": {
         "@pluv/tsconfig": "workspace:^",
-        "tsdown": "^0.23.8",
-        "typescript": "7.1.0-beta",
+        "tsdown": "^0.23.11",
+        "typescript": "7.1.2",
         "vitest": "^5.1.2"
     },
     "exports": {
         ".": "./dist/index.mjs",
-        "./json-5zWhILJT": "./dist/json-5zWhILJT.mjs",
+        "./json-edcfc2ff": "./dist/json-edcfc2ff.mjs",
         "./schema": "./dist/schema.mjs",
         "./*": "./*"
     }

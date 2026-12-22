@@ -1,5 +1,4 @@
-import type { AbstractCrdtDocFactory, HasStorage } from "@pluv/crdt";
-import { noop } from "@pluv/crdt";
+import type { HasStorage } from "@pluv/crdt";
 import type { IOLike, Id, InferTreatyUser, NonNilProps, OnGetOperator } from "@pluv/types";
 import colors from "kleur";
 import type { InferRoomContextType } from "./AbstractPlatform";
@@ -54,7 +53,6 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
     public readonly version: string = __PLUV_VERSION as any;
 
     private readonly _config: NonNilProps<PluvServerConfig<T>>;
-    private readonly _docFactory: AbstractCrdtDocFactory<any, any>;
     private readonly _listeners: BasePluvIOListeners<T>;
     private readonly _onGetOperator: OnGetOperator<InferTreatyUser<T["treaty"]>> | null;
     private readonly _onStorageEdits: BasePluvIOListeners<T>["onStorageEdits"] | null;
@@ -134,9 +132,6 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
 
         this._onGetOperator = onGetOperator ?? null;
         this._onStorageEdits = onStorageEdits ?? null;
-        this._docFactory =
-            (this._config.treaty.storage as AbstractCrdtDocFactory<any, any> | undefined) ??
-            noop.doc();
         this._listeners = {
             onRoomDestroyed: (event) => onRoomDestroyed?.(event),
             onRoomMessage: (event) => onRoomMessage?.(event),

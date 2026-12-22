@@ -33,25 +33,25 @@
     "dependencies": {
         "@pluv/crdt": "workspace:^",
         "@pluv/types": "workspace:^",
-        "@types/node": "^26.6.11",
-        "js-base64": "^3.9.8",
-        "lib0": "^0.2.120"
+        "@types/node": "^26.6.12",
+        "js-base64": "^3.9.11",
+        "lib0": "^0.2.121"
     },
     "peerDependencies": {
         "yjs": "^13.0.0"
     },
     "devDependencies": {
         "@pluv/tsconfig": "workspace:^",
-        "tsdown": "^0.23.8",
-        "typescript": "7.1.0-beta",
+        "tsdown": "^0.23.11",
+        "typescript": "7.1.2",
         "vitest": "^5.1.2",
         "yjs": "^13.6.33"
     },
     "exports": {
         ".": "./dist/index.mjs",
-        "./rolldown-runtime-D3KUYPsf": "./dist/rolldown-runtime-D3KUYPsf.mjs",
+        "./rolldown-runtime-b58cbfc3": "./dist/rolldown-runtime-b58cbfc3.mjs",
         "./schema": "./dist/schema.mjs",
-        "./ySchema-BTGkQK4g": "./dist/ySchema-BTGkQK4g.mjs",
+        "./ySchema-1020c5f5": "./dist/ySchema-1020c5f5.mjs",
         "./*": "./*"
     }
 }
