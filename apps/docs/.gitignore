@@ -4,6 +4,5 @@ node_modules
 .output
 .tanstack
 .wrangler
-.source
 dist
 cf.d.ts
