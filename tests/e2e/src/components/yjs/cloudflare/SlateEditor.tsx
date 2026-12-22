@@ -39,6 +39,8 @@ export const SlateEditor: FC<SlateEditorProps> = () => {
                 } as Node,
                 { at: [0] },
             );
+
+            return;
         };
 
         return e;

@@ -35,8 +35,8 @@
     },
     "devDependencies": {
         "@pluv/tsconfig": "workspace:^",
-        "tsdown": "^0.23.8",
-        "typescript": "7.1.0-beta"
+        "tsdown": "^0.23.11",
+        "typescript": "7.1.2"
     },
     "exports": {
         ".": "./dist/index.mjs",

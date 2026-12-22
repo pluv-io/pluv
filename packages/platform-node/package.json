@@ -32,15 +32,15 @@
         "@pluv/crdt": "workspace:^",
         "@pluv/io": "workspace:^",
         "@pluv/types": "workspace:^",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/ws": "^8.18.2",
         "path-to-regexp": "^9.0.1"
     },
     "devDependencies": {
         "@pluv/tsconfig": "workspace:^",
-        "tsdown": "^0.23.8",
-        "typescript": "7.1.0-beta",
-        "ws": "^8.23.1"
+        "tsdown": "^0.23.11",
+        "typescript": "7.1.2",
+        "ws": "^8.23.4"
     },
     "peerDependencies": {
         "ws": "^8.0.0"

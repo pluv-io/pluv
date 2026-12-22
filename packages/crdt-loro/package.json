@@ -33,17 +33,17 @@
     "dependencies": {
         "@pluv/crdt": "workspace:^",
         "@pluv/types": "workspace:^",
-        "@types/node": "^26.6.11",
-        "js-base64": "^3.9.8"
+        "@types/node": "^26.6.12",
+        "js-base64": "^3.9.11"
     },
     "peerDependencies": {
         "loro-crdt": "^1.0.0"
     },
     "devDependencies": {
         "@pluv/tsconfig": "workspace:^",
-        "loro-crdt": "^1.20.0",
-        "tsdown": "^0.23.8",
-        "typescript": "7.1.0-beta",
+        "loro-crdt": "^1.21.2",
+        "tsdown": "^0.23.11",
+        "typescript": "7.1.2",
         "vitest": "^5.1.2"
     },
     "exports": {

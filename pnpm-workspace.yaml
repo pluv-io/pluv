@@ -34,3 +34,13 @@ allowBuilds:
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
     - "@cloudflare/workers-types@4.20260524.1"
+permissions:
+    "@tanstack/react-router":
+        skills: [migrate-from-react-router, react-router, router-query]
+    "@tanstack/react-start":
+        skills: [migrate-from-nextjs, react-start]
+    tsdown:
+        skills: true
+skills:
+    dirs:
+        - .cursor/skills

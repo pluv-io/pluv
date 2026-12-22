@@ -123,4 +123,6 @@ wsServer.on("connection", async (ws, req) => {
     });
 
     await room.register(ws, { request: req, token });
+
+    return;
 });
