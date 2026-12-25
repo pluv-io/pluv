@@ -86,20 +86,20 @@ Treaty storage `prepare` is the same shape: `{ $suspended: true }`, then `delive
 
 ## Who owns what
 
-| You need                                               | Look at                                                                            |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Message handlers, document, pending storage sends      | `packages/io/src/IORoom.ts`                                                        |
-| Sockets, queue, broadcast, snapshot timer, retries     | `packages/io/src/RoomSessionManager/RoomSessionManager.ts`                         |
-| Room API for session manager or facet                  | `SessionRoom["~"]` in `packages/io/src/types.ts`                                   |
-| One-at-a-time task queue                               | `packages/io/src/SerialQueue.ts` (`finish` steps off, then commits later)          |
-| Ordering treaty storage commits                        | `packages/io/src/CommitGate.ts`                                                    |
-| In-memory doc, pending client updates, seal/generation | `packages/io/src/StorageSnapshot.ts`                                               |
-| `onStorageEdits` batches                               | `packages/io/src/StorageEdits/StorageEdits.ts` and related files                   |
-| Hosted RPC wrapper                                     | `packages/platform/src/RoomFacet.ts`                                               |
-| DO and facet wiring                                    | `packages/cli/src/room/supervisor.ts`, `packages/platform/src/loadUserFacet.ts`    |
-| Cloudflare persistence and hibernation                 | `packages/platform-cloudflare/src/CloudflarePlatform.ts`                           |
-| Node `ws`                                              | `packages/platform-node/src/NodePlatform.ts`                                       |
-| Built-in `$` wire protocol                             | `packages/io/src/createSessionRouter.ts`, `packages/io/src/createStorageRouter.ts` |
+| You need                                               | Look at                                                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Message handlers, document, pending storage sends      | `packages/io/src/IORoom.ts`                                                                 |
+| Sockets, queue, broadcast, snapshot timer, retries     | `packages/io/src/RoomSessionManager/RoomSessionManager.ts`                                  |
+| Room API for session manager or facet                  | `SessionRoom["~"]` in `packages/io/src/types.ts`                                            |
+| One-at-a-time task queue                               | `packages/io/src/SerialQueue.ts` (`finish` steps off, then commits later)                   |
+| Ordering treaty storage commits                        | `packages/io/src/CommitGate.ts`                                                             |
+| In-memory doc, pending client updates, seal/generation | `packages/io/src/StorageSnapshot.ts`                                                        |
+| `onStorageEdits` batches                               | `packages/io/src/StorageEdits/StorageEdits.ts` and related files                            |
+| Hosted RPC wrapper                                     | `packages/platform/src/RoomFacet.ts`                                                        |
+| DO and facet wiring                                    | `packages/cli/src/room/supervisor.ts`, `packages/platform/src/loadUserFacet.ts`             |
+| Cloudflare persistence and hibernation                 | `packages/platform-cloudflare/src/CloudflarePlatform.ts`                                    |
+| Node `ws`                                              | `packages/platform-node/src/NodePlatform.ts`, `packages/platform-node/src/NodeWebSocket.ts` |
+| Built-in `$` wire protocol                             | `packages/io/src/createSessionRouter.ts`, `packages/io/src/createStorageRouter.ts`          |
 
 Session `$` events (presence, ping, list users) are routed in the session manager. Storage and user-defined events go through `IORoom._message`.
 

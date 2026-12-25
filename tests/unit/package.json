@@ -19,6 +19,7 @@
         "@pluv/persistence-redis": "workspace:^",
         "@pluv/platform": "workspace:^",
         "@pluv/platform-cloudflare": "workspace:^",
+        "@pluv/platform-node": "workspace:^",
         "@pluv/treaty": "workspace:^",
         "@pluv/types": "workspace:^",
         "loro-crdt": "^1.21.2",
