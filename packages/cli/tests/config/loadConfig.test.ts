@@ -332,16 +332,26 @@ describe("resolveDevConfig", () => {
         });
     });
 
-    it("rejects a reserved env key and a non-string value", async () => {
+    it("accepts env keys that start with PLUV_", async () => {
         const cwd = await makeDir();
-        const filePath = join(cwd, "pluv.config.json");
 
-        await writeFile(filePath, JSON.stringify({ entry: "./pluv.ts", env: { PLUV_TOKEN: "x" } }));
-        await expect(resolveDevConfig(cwd, {})).rejects.toThrow(
-            "Env keys starting with PLUV_ are reserved.",
+        await writeFile(
+            join(cwd, "pluv.config.json"),
+            JSON.stringify({ entry: "./pluv.ts", env: { PLUV_TOKEN: "x" } }),
         );
 
-        await writeFile(filePath, JSON.stringify({ entry: "./pluv.ts", env: { DATABASE_URL: 1 } }));
+        const { config } = await resolveDevConfig(cwd, {});
+
+        expect(config.env).toEqual({ PLUV_TOKEN: "x" });
+    });
+
+    it("rejects a non-string env value", async () => {
+        const cwd = await makeDir();
+
+        await writeFile(
+            join(cwd, "pluv.config.json"),
+            JSON.stringify({ entry: "./pluv.ts", env: { DATABASE_URL: 1 } }),
+        );
         await expect(resolveDevConfig(cwd, {})).rejects.toThrow("env values must be strings.");
     });
 });

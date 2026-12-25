@@ -20,7 +20,7 @@ export const ZodPluvConfigFile = z
         project: z.string().min(1).optional(),
         /**
          * Copied onto the room's `process.env`.
-         * Map values from `process.env` after `.env` is loaded. Keys starting with `PLUV_` are reserved.
+         * Map values from `process.env` after `.env` is loaded.
          */
         env: ZodEnv.optional(),
         /**
