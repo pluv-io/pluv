@@ -171,6 +171,37 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
         }
     }
 
+    public encodeDiffRange(from: string, to: string): string | null {
+        if (!to) return null;
+
+        const fromVersion = from
+            ? VersionVector.decode(toUint8Array(from))
+            : new VersionVector(null);
+        const toVersion = VersionVector.decode(toUint8Array(to));
+
+        try {
+            const spans = this.value.findIdSpansBetween(
+                this.value.vvToFrontiers(fromVersion),
+                this.value.vvToFrontiers(toVersion),
+            ).forward;
+
+            if (spans.length === 0) return null;
+
+            const bytes = this.value.export({
+                mode: "updates-in-range",
+                spans: spans.map((span) => ({
+                    id: { peer: span.peer, counter: span.counter },
+                    len: span.length,
+                })),
+            });
+
+            return bytes.length === 0 ? null : fromUint8Array(bytes);
+        } finally {
+            fromVersion.free();
+            toVersion.free();
+        }
+    }
+
     public getEncodedState(): string {
         return fromUint8Array(this.value.export({ mode: "snapshot" }));
     }
@@ -198,12 +229,22 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
     }
 
     public readUpdateVersion(update: string): readonly (readonly [string, number])[] {
-        if (!update) return [];
+        return this.readUpdateSpan(update).end;
+    }
+
+    public readUpdateSpan(update: string): {
+        start: readonly (readonly [string, number])[];
+        end: readonly (readonly [string, number])[];
+    } {
+        if (!update) return { start: [], end: [] };
 
         const meta = decodeImportBlobMeta(toUint8Array(update), false);
 
         try {
-            return clocksFromVector(meta.partialEndVersionVector.toJSON());
+            return {
+                start: clocksFromVector(meta.partialStartVersionVector.toJSON()),
+                end: clocksFromVector(meta.partialEndVersionVector.toJSON()),
+            };
         } finally {
             meta.partialStartVersionVector.free();
             meta.partialEndVersionVector.free();
