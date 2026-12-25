@@ -2,7 +2,7 @@ import { AbstractPersistence } from "@pluv/io";
 import type { StorageEditRecord, StorageHistoryCursor } from "@pluv/io";
 import { PersistenceCloudflareTransactionalStorage } from "@pluv/persistence-cloudflare-transactional-storage";
 import type { JsonObject } from "@pluv/types";
-import { createNeonDb, isPlatformDatabaseRoom, readDatabaseUrl, rooms } from "../../../db/neon";
+import { createNeonDb, isPlatformDatabaseRoom, readDatabaseUrl, room } from "../../../db/neon";
 
 /**
  * Keeps session rows and the edit outbox in the facet's SQLite. Rooms under
@@ -106,11 +106,11 @@ export class NeonRoomPersistence extends AbstractPersistence {
         return createNeonDb(url);
     }
 
-    #writeNeon(room: string, storage: string): Promise<void> {
+    #writeNeon(name: string, storage: string): Promise<void> {
         return this.#database()
-            .insert(rooms)
-            .values({ name: room, storage })
-            .onConflictDoUpdate({ target: rooms.name, set: { storage } })
+            .insert(room)
+            .values({ name, storage })
+            .onConflictDoUpdate({ target: room.name, set: { storage } })
             .then(() => undefined);
     }
 

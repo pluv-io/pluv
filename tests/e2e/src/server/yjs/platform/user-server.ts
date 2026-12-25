@@ -2,7 +2,7 @@ import { createIO } from "@pluv/io";
 import { platformPluv } from "@pluv/platform";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { createNeonDb, isPlatformDatabaseRoom, readDatabaseUrl, rooms } from "../../../db/neon";
+import { createNeonDb, isPlatformDatabaseRoom, readDatabaseUrl, room } from "../../../db/neon";
 import { treaty } from "../../../pluv-io/yjs/platform-treaty";
 import { NeonRoomPersistence } from "./neon-persistence";
 
@@ -32,8 +32,8 @@ const router = io.router({
 });
 
 export const ioServer = io.server({
-    getInitialStorage: async ({ room }) => {
-        if (!isPlatformDatabaseRoom(room)) return null;
+    getInitialStorage: async ({ room: name }) => {
+        if (!isPlatformDatabaseRoom(name)) return null;
 
         const url = readDatabaseUrl(process.env);
 
@@ -41,23 +41,23 @@ export const ioServer = io.server({
 
         const row = await createNeonDb(url)
             .select()
-            .from(rooms)
-            .where(eq(rooms.name, room))
+            .from(room)
+            .where(eq(room.name, name))
             .then((rows) => rows[0]);
 
         return row?.storage ?? null;
     },
-    onStorageDestroyed: async ({ encodedState, room }) => {
-        if (!isPlatformDatabaseRoom(room)) return;
+    onStorageDestroyed: async ({ encodedState, room: name }) => {
+        if (!isPlatformDatabaseRoom(name)) return;
 
         const url = readDatabaseUrl(process.env);
 
         if (!url) throw new Error("E2E_TEST_DATABASE_URL is required for platform-db rooms.");
 
         await createNeonDb(url)
-            .insert(rooms)
-            .values({ name: room, storage: encodedState })
-            .onConflictDoUpdate({ target: rooms.name, set: { storage: encodedState } });
+            .insert(room)
+            .values({ name, storage: encodedState })
+            .onConflictDoUpdate({ target: room.name, set: { storage: encodedState } });
     },
     router,
 });

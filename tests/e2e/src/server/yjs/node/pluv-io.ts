@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { treaty } from "../../../pluv-io/yjs/treaty";
 import { db } from "../../../db";
-import { rooms } from "../../../db/schema";
+import { room } from "../../../db/schema";
 
 const PLUV_AUTH_SECRET = "secret123";
 
@@ -33,21 +33,21 @@ export const ioServer = io.server({
     getInitialStorage: async ({ room: name }) => {
         if (name !== "e2e-node-storage-saved") return null;
 
-        const room = await db
+        const row = await db
             .select()
-            .from(rooms)
-            .where(eq(rooms.name, name))
+            .from(room)
+            .where(eq(room.name, name))
             .then((rows) => rows[0]);
-        const storage = room?.storage ?? null;
+        const storage = row?.storage ?? null;
 
         return storage;
     },
     onStorageDestroyed: async ({ room: name, encodedState: storage }) => {
         if (name !== "e2e-node-storage-saved") return;
 
-        db.insert(rooms)
+        db.insert(room)
             .values({ name, storage })
-            .onConflictDoUpdate({ target: rooms.name, set: { storage } })
+            .onConflictDoUpdate({ target: room.name, set: { storage } })
             .run();
     },
     onRoomDestroyed: (event) => {

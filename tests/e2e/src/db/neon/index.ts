@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import * as schema from "./schema";
 
-export { rooms } from "./schema";
+export { room } from "./schema";
 
 /** Rooms with this prefix save and load their document from Neon. */
 export const PLATFORM_DB_ROOM_PREFIX = "platform-db-";

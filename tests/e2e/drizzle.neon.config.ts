@@ -12,5 +12,5 @@ export default defineConfig({
     dbCredentials: {
         url,
     },
-    tablesFilter: ["Room"],
+    tablesFilter: ["room"],
 });
