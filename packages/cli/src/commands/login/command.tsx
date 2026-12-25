@@ -7,8 +7,9 @@ import { launch } from "../shared/launch";
 import { run } from "../shared/run";
 
 export const login = Command.make("login", {}, () => {
-    return run(() => {
+    return run((envFile) => {
         return launch({
+            envFile,
             mode: "main-screen",
             headless: async (config) => {
                 await runLoginCommand(config, writeLogEvent);

@@ -28,8 +28,9 @@ export const deploy = Command.make(
             project: Option.getOrUndefined(project),
         };
 
-        return run(() => {
+        return run((envFile) => {
             return launch({
+                envFile,
                 mode: "main-screen",
                 headless: async (config) => {
                     exit({ code: 0, stderr: await runDeployCommand(config, flags) });

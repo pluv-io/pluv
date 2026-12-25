@@ -18,9 +18,10 @@ export const build = Command.make(
         ),
     },
     ({ entry, noTypecheck }) => {
-        return run(() => {
+        return run((envFile) => {
             return launch({
                 entry: Option.getOrUndefined(entry),
+                envFile,
                 noTypecheck,
                 mode: "main-screen",
                 headless: async (config) => {

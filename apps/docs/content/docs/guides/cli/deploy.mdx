@@ -35,6 +35,7 @@ A hosted entry that only imports `@pluv/platform` does not need `@cloudflare/wor
 ```bash
 pluv login
 pluv deploy
+pluv deploy --env-file .env.production
 
 # CI, with no saved login
 PLUV_API_TOKEN=… PLUV_ORGANIZATION=acme PLUV_PROJECT=rooms pluv deploy

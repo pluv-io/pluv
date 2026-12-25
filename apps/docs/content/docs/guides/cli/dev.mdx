@@ -8,6 +8,7 @@ description: "Run a local room server with pluv dev."
 ```bash
 pluv dev
 pluv dev ./src/io.ts --port 8787
+pluv dev --env-file .env.production
 ```
 
 Point the client at `ws://localhost:8787/api/pluv/room/${room}`.
