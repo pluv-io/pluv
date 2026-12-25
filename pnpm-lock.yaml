@@ -1172,6 +1172,9 @@ importers:
       '@pluv/platform-cloudflare':
         specifier: workspace:^
         version: link:../../packages/platform-cloudflare
+      '@pluv/platform-node':
+        specifier: workspace:^
+        version: link:../../packages/platform-node
       '@pluv/treaty':
         specifier: workspace:^
         version: link:../../packages/treaty

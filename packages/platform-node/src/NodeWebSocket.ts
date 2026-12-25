@@ -140,7 +140,11 @@ export class NodeWebSocket extends AbstractWebSocket<WebSocket> {
         if (this.readyState !== this.OPEN) return;
 
         this.webSocket.send(message, (error) => {
-            if (error) throw error;
+            if (!error) return;
+            if (isClosedSocketSendError(error)) return;
+            if (this.webSocket.listenerCount("error") === 0) return;
+
+            this.webSocket.emit("error", error);
         });
     }
 
@@ -148,3 +152,9 @@ export class NodeWebSocket extends AbstractWebSocket<WebSocket> {
         this.webSocket.terminate();
     }
 }
+
+const isClosedSocketSendError = (error: Error): boolean => {
+    if (!("code" in error)) return false;
+
+    return error.code === "EPIPE" || error.code === "ECONNRESET";
+};
