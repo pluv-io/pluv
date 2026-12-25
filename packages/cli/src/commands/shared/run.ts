@@ -1,19 +1,25 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { CliError } from "effect/cli";
 import { loadDotenv } from "../../config/loadDotenv";
+import { pluvRoot } from "../pluv/root";
 
-export const run = (action: () => Promise<void>) => {
-    return Effect.tryPromise({
-        try: () => {
-            loadDotenv(process.cwd());
+export const run = (action: (envFile: string | undefined) => Promise<void>) => {
+    return Effect.gen(function* () {
+        const { envFile } = yield* pluvRoot;
+        const path = Option.getOrUndefined(envFile);
 
-            return action();
-        },
-        catch: (cause) => {
-            return new CliError.UserError({
-                cause,
-                userMessage: cause instanceof Error ? cause.message : "pluv failed.",
-            });
-        },
+        return yield* Effect.tryPromise({
+            try: () => {
+                loadDotenv(process.cwd(), { envFile: path });
+
+                return action(path);
+            },
+            catch: (cause) => {
+                return new CliError.UserError({
+                    cause,
+                    userMessage: cause instanceof Error ? cause.message : "pluv failed.",
+                });
+            },
+        });
     });
 };

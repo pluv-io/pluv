@@ -5,8 +5,9 @@ import { launch } from "../shared/launch";
 import { run } from "../shared/run";
 
 export const whoami = Command.make("whoami", {}, () => {
-    return run(() => {
+    return run((envFile) => {
         return launch({
+            envFile,
             mode: "main-screen",
             headless: async (config) => {
                 exit({ code: 0, stderr: await runWhoamiCommand() });

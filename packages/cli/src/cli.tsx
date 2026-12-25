@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S node --experimental-ffi --disable-warning=ExperimentalWarning --
 import { spawnSync } from "node:child_process";
 
 const [major = 0, minor = 0] = process.versions.node.split(".").map(Number);
@@ -18,7 +18,8 @@ if (!process.execArgv.includes("--experimental-ffi")) {
         if (!args.includes(flag)) args.push(flag);
     }
 
-    args.push(...process.argv.slice(1));
+    // `--` ends Node options so script flags such as `--env-file` stay on the CLI.
+    args.push("--", ...process.argv.slice(1));
 
     const child = spawnSync(process.execPath, args, { stdio: "inherit" });
 

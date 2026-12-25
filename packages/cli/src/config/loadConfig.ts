@@ -71,6 +71,8 @@ const parseJsonConfig = (filePath: string, text: string): unknown => {
 
 export type DevFlags = {
     entry?: string;
+    /** Extra dotenv file from `--env-file`. */
+    envFile?: string;
     /** Skip the `pluv build` typecheck for this run. */
     noTypecheck?: boolean;
     port?: number;
@@ -89,7 +91,7 @@ export const resolveDevConfig = async (
     cwd: string,
     flags: DevFlags,
 ): Promise<ResolvedDevConfig> => {
-    loadDotenv(cwd);
+    loadDotenv(cwd, { envFile: flags.envFile });
 
     const file = await loadConfigFile(cwd);
     const entry = flags.entry ?? file?.entry ?? (file ? undefined : DEFAULT_ENTRY);

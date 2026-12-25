@@ -256,6 +256,7 @@ const startDev = async (
         [
             "--experimental-ffi",
             "--disable-warning=ExperimentalWarning",
+            "--",
             cliEntry,
             "dev",
             "--port",

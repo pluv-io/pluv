@@ -7,7 +7,20 @@ pluv reads environment variables in two places. Files and the shell configure th
 
 ## Files
 
-Every command loads `.env`, then `.env.local`, from the project root before it runs. `.env.local` overrides `.env` for the same key. A variable already set in the shell is kept.
+Every command loads env files before it runs. Later files override earlier ones for the same key. A variable already set in the shell is kept.
+
+1. `.env`, then `.env.local`, from the workspace or git root
+2. `.env`, then `.env.local`, from the directory with `pluv.config.ts`, when that directory is not the root
+3. The file passed to `--env-file`, if you pass one
+
+The root is the nearest parent with `pnpm-workspace.yaml`, a `package.json` `workspaces` field, or `.git`. If none of those exist, the config directory is the root.
+
+```bash
+pluv dev --env-file .env.production
+pluv deploy --env-file .env.production
+```
+
+`--env-file` is resolved from the current directory. A missing file is an error. Pass the flag on any command, including `pluv login` and `pluv whoami`.
 
 Use the files for values the CLI reads:
 
@@ -33,6 +46,6 @@ export default defineConfig({
 });
 ```
 
-`process.env.DATABASE_URL` is read when the config file loads, after `.env` and `.env.local`. The room then receives only the keys you list. `pluv dev` replaces `process.env` with that map before your server module runs.
+`process.env.DATABASE_URL` is read when the config file loads, after the env files above. The room then receives only the keys you list. `pluv dev` replaces `process.env` with that map before your server module runs.
 
 Issue room tokens from your own app, and point the client `authEndpoint` at that route. `pluv build` does not copy `process.env` into the bundle. After deploy, the hosted platform does the same replacement. String values from the room environment are on `process.env` before the server module evaluates. Other values are left out.

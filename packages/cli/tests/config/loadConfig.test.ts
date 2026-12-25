@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -207,6 +207,50 @@ describe("resolveDevConfig", () => {
         await expect(resolveDevConfig(cwd, { entry: "./room.ts" })).rejects.toThrow(
             /Unrecognized keys: "outbound", "vars"[\s\S]*port must be an integer from 1 to 65535/,
         );
+    });
+
+    it("maps a workspace root .env through the config onto the room env", async () => {
+        const root = await makeDir();
+        const cwd = join(root, "app");
+        const key = "PLUVIO_TEST_DATABASE_URL";
+
+        delete process.env[key];
+        await mkdir(cwd);
+        await writeFile(join(root, "pnpm-workspace.yaml"), "packages:\n  - app\n");
+        await writeFile(join(root, ".env"), `${key}=postgres://root/db\n`);
+        await writeFile(
+            join(cwd, "pluv.config.ts"),
+            `export default { entry: "./pluv.ts", env: { DATABASE_URL: process.env.${key} } };`,
+        );
+
+        try {
+            const { config } = await resolveDevConfig(cwd, {});
+
+            expect(config.env).toEqual({ DATABASE_URL: "postgres://root/db" });
+        } finally {
+            delete process.env[key];
+        }
+    });
+
+    it("lets --env-file override .env when mapping the room env", async () => {
+        const cwd = await makeDir();
+        const key = "PLUVIO_TEST_DATABASE_URL";
+
+        delete process.env[key];
+        await writeFile(join(cwd, ".env"), `${key}=postgres://localhost/db\n`);
+        await writeFile(join(cwd, ".env.production"), `${key}=postgres://prod/db\n`);
+        await writeFile(
+            join(cwd, "pluv.config.ts"),
+            `export default { entry: "./pluv.ts", env: { DATABASE_URL: process.env.${key} } };`,
+        );
+
+        try {
+            const { config } = await resolveDevConfig(cwd, { envFile: ".env.production" });
+
+            expect(config.env).toEqual({ DATABASE_URL: "postgres://prod/db" });
+        } finally {
+            delete process.env[key];
+        }
     });
 
     it("maps .env through the config onto the room env", async () => {

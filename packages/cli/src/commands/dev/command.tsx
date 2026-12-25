@@ -20,9 +20,10 @@ export const dev = Command.make(
         ),
     },
     ({ entry, port }) => {
-        return run(() => {
+        return run((envFile) => {
             return launch({
                 entry: Option.getOrUndefined(entry),
+                envFile,
                 port: Option.getOrUndefined(port),
                 mode: "split-footer",
                 headless: (config) => {

@@ -8,6 +8,8 @@ import { openScreen } from "../../terminal";
 /** Load config, then draw a screen or run without a terminal. */
 export const launch = async (params: {
     entry?: string;
+    /** Extra dotenv file from `--env-file`. */
+    envFile?: string;
     /** Skip the `pluv build` typecheck for this run. */
     noTypecheck?: boolean;
     port?: number;
@@ -17,6 +19,7 @@ export const launch = async (params: {
 }): Promise<void> => {
     const resolved = await resolveDevConfig(process.cwd(), {
         entry: params.entry,
+        envFile: params.envFile,
         noTypecheck: params.noTypecheck,
         port: params.port,
     });
