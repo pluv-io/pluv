@@ -3,6 +3,7 @@ import { json } from "@pluv/crdt/schema";
 import { yjs } from "@pluv/crdt-yjs";
 import {
     y,
+    type InferYjsJson,
     type InferYjsStorage,
     type YjsSchemaArray,
     type YjsSchemaMap,
@@ -45,6 +46,7 @@ const storage = y.schema({
 });
 
 type Storage = InferYjsStorage<typeof storage>;
+type StorageJson = InferYjsJson<typeof storage>;
 type Profile = Storage["profiles"] extends YjsSchemaArray<infer TItem, unknown> ? TItem : never;
 
 expectTypeOf<Storage["groceries"]>().toEqualTypeOf<YjsSchemaArray<string, string>>();
@@ -322,11 +324,17 @@ expectTypeOf(room.storage.title.getRawField()).toEqualTypeOf<YjsSchemaText | nul
 expectTypeOf(room.storage.body.getRawField()).toEqualTypeOf<YXmlText | null>();
 expectTypeOf(room.storage.block.getRawField()).toEqualTypeOf<YXmlElement | null>();
 expectTypeOf(room.storage.fragment.getRawField()).toEqualTypeOf<YXmlFragment | null>();
+expectTypeOf(room.storage.getData()).toEqualTypeOf<StorageJson | null>();
+expectTypeOf(room.storage.groceries.getData()).toEqualTypeOf<string[] | null>();
+expectTypeOf(room.storage.messages.getData()).toEqualTypeOf<Record<string, string>[] | null>();
+expectTypeOf<StorageJson["messages"]>().toEqualTypeOf<Record<string, string>[]>();
+expectTypeOf<StorageJson["chats"]>().toEqualTypeOf<Record<string, string>>();
 
 const groceries = room.storage.groceries.getRawField();
 if (groceries) {
     groceries satisfies YArray<string>;
     groceries.push(["milk"]);
+    expectTypeOf(groceries.toJSON()).toEqualTypeOf<string[]>();
     // @ts-expect-error getRawField arrays reject numbers
     groceries.push([1]);
 }
@@ -345,6 +353,10 @@ room.transact((docStorage) => {
 expectTypeOf(room.getDoc().get()).toEqualTypeOf<Storage>();
 
 const { storage: storageHooks } = createBundle(client);
+
+expectTypeOf(storageHooks.useData()).toEqualTypeOf<StorageJson | null>();
+expectTypeOf(storageHooks.groceries.useData()).toEqualTypeOf<string[] | null>();
+expectTypeOf(storageHooks.messages.useData()).toEqualTypeOf<Record<string, string>[] | null>();
 
 const groceriesField = storageHooks.groceries.useRawField();
 const messagesField = storageHooks.messages.useRawField();

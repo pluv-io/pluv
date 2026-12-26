@@ -255,6 +255,20 @@ room.storage.subscribe((exampleStorage) => {
     expectTypeOf<typeof exampleStorage>().toEqualTypeOf<{ messages: string[] }>();
 });
 
+expectTypeOf(room.storage.getData()).toEqualTypeOf<{ messages: string[] } | null>();
+expectTypeOf(room.storage.messages.getData()).toEqualTypeOf<string[] | null>();
+
+// @ts-expect-error getStorage moved to storage.messages.getRawField
+room.getStorage("messages");
+// @ts-expect-error getStorageJson moved to storage.getData
+room.getStorageJson();
+// @ts-expect-error presence procedures live on room.treaty
+room.presence.select({ id: null });
+// @ts-expect-error storage procedures live on room.treaty
+room.storage.addMessage({ text: "hello" });
+// @ts-expect-error storage listeners live on room.storage
+room.subscribe.storage.messages(() => {});
+
 room.subscribe.connection((event) => {
     expectTypeOf<typeof event.authorization.user>().toEqualTypeOf<{ id: string } | null>();
     expectTypeOf<typeof event.authorization.kind>().toEqualTypeOf<"user" | "operator">();
@@ -535,6 +549,14 @@ t.presence.missing({ id: null });
 t.storage.missing({ text: "hello" });
 // @ts-expect-error storage field keys must exist on the schema
 storageHooks.missing.useData();
+// @ts-expect-error useStorage was replaced by storage.messages.useData
+void createBundle(client).useStorage;
+// @ts-expect-error usePresence was replaced by useTreaty
+void createBundle(client).usePresence;
+// @ts-expect-error useStorageField was replaced by storage.messages.useRawField
+void createBundle(client).useStorageField;
+// @ts-expect-error useRawField lives on a storage field
+storageHooks.useRawField();
 
 expectTypeOf(useRoomStats()).toEqualTypeOf<{ connectionCount: number; userCount: number }>();
 expectTypeOf(useRoomStats((stats) => stats.userCount)).toEqualTypeOf<number>();
@@ -550,12 +572,16 @@ expectTypeOf(useOthers).toBeCallableWith((others) => others, { kinds: ["operator
 expectTypeOf(storageMessages).toEqualTypeOf<string[] | null>();
 expectTypeOf(storageMessagesRaw).toEqualTypeOf<YjsSchemaArray<string, string> | null>();
 expectTypeOf(storageHooks.useData()).toEqualTypeOf<{ messages: string[] } | null>();
+expectTypeOf(storageHooks.useData((snapshot) => snapshot.messages.length)).toEqualTypeOf<
+    number | null
+>();
 expectTypeOf(storageHooks.messages.useData((messages) => messages.length)).toEqualTypeOf<
     number | null
 >();
 
 const { storage: storageSuspense } = createBundle(client, { suspense: true });
 
+expectTypeOf(storageSuspense.useData()).toEqualTypeOf<{ messages: string[] }>();
 expectTypeOf(storageSuspense.messages.useData()).toEqualTypeOf<string[]>();
 expectTypeOf(storageSuspense.messages.useRawField()).toEqualTypeOf<
     YjsSchemaArray<string, string>
@@ -642,6 +668,7 @@ expectTypeOf(room.storage.messages.getRawField()).toEqualTypeOf<YjsSchemaArray<
 const storedMessages = room.storage.messages.getRawField();
 if (storedMessages) {
     storedMessages satisfies YArray<string>;
+    expectTypeOf(storedMessages.toJSON()).toEqualTypeOf<string[]>();
 }
 
 const defaultedTreaty = createTreaty({

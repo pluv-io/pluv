@@ -347,6 +347,12 @@ expectTypeOf(room.getDoc().get()).toEqualTypeOf<Storage>();
 
 const { storage: storageHooks } = createBundle(client);
 
+expectTypeOf(storageHooks.useData()).toEqualTypeOf<StorageJson | null>();
+expectTypeOf(storageHooks.groceries.useData()).toEqualTypeOf<string[] | null>();
+expectTypeOf(storageHooks.messages.useData()).toEqualTypeOf<
+    { message: string; name: string }[] | null
+>();
+
 const groceriesField = storageHooks.groceries.useRawField();
 const messagesField = storageHooks.messages.useRawField();
 const chatsField = storageHooks.chats.useRawField();
