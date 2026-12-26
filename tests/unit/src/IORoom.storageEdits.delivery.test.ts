@@ -893,6 +893,7 @@ describe("IORoom storage edit delivery", () => {
         await persistence.appendStorageEdits(roomId, { baseRecorded: false, seq: 2 }, [
             {
                 accepted: true,
+                input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
                 kind: "edit",
                 operator: null,
                 procedure: null,
@@ -904,6 +905,7 @@ describe("IORoom storage edit delivery", () => {
             },
             {
                 accepted: true,
+                input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
                 kind: "edit",
                 operator: null,
                 procedure: null,

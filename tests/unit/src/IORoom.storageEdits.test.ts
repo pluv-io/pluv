@@ -154,6 +154,11 @@ describe("IORoom storage edits", () => {
         expect(batches).toHaveLength(1);
         expect(batches[0]?.map((change) => change.procedure)).toEqual(["addPrepared"]);
         expect(batches[0]?.map((change) => change.user)).toEqual([{ id: "session-1" }]);
+        expect(
+            batches[0]
+                ?.filter((change) => change.kind === "edit")
+                .map((change) => change.input?.value),
+        ).toEqual([{ text: "hello" }]);
         expect(messagesFrom(batches[0]?.map((change) => change.update) ?? [])).toEqual(["loaded"]);
     });
 
@@ -868,7 +873,201 @@ describe("IORoom storage edits", () => {
         expect(change?.procedure).toBe("addMessage");
         expect(change?.user).toEqual({ id: "session-1" });
         expect(change?.operator).toBeNull();
+        expect(change?.input).toEqual({
+            omittedKeys: [],
+            isTooLarge: false,
+            isTruncated: false,
+            value: { text: "hello" },
+        });
         expect(change?.version).toEqual(endClocks(change?.update ?? ""));
+    });
+
+    it("records server-run procedure args and leaves client-local args empty", async () => {
+        const batches: Edit[][] = [];
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-input"));
+        const socket = new TestSocket("session-1");
+        const update = incremental((doc) => {
+            doc.getArray("messages").push(["client"]);
+        });
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await send(room, socket, "$updateStorage", {
+            origin: null,
+            procedure: "addMessage",
+            update,
+        });
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "server" });
+        await waitForStorageSnapshot();
+
+        const edits = batches.flat().filter((change) => change.kind === "edit");
+
+        expect(edits.map((change) => change.procedure)).toEqual(["addMessage", "addMessage"]);
+        expect(edits.every((change) => change.input)).toBe(true);
+        expect(edits.map((change) => change.input?.value)).toEqual([null, { text: "server" }]);
+        expect(edits.map((change) => change.input?.isTooLarge)).toEqual([false, false]);
+    });
+
+    it("records procedure args from a client $invokeStorageProcedure call", async () => {
+        const batches: Edit[][] = [];
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-input-invoke"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await send(room, socket, "$invokeStorageProcedure", {
+            name: "addMessage",
+            data: { text: "invoked" },
+            requestId: "storage-input-invoke",
+        });
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.procedure === "addMessage");
+
+        expect(edit?.input?.value).toEqual({ text: "invoked" });
+        expect(edit?.input?.isTooLarge).toBe(false);
+    });
+
+    it("redelivers stored procedure args after a wake", async () => {
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const batches: Edit[][] = [];
+        const persistence = new TestPersistence();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        let fail = true;
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                if (
+                    fail &&
+                    event.changes.some(
+                        (change) => change.kind === "edit" && change.procedure === "addMessage",
+                    )
+                ) {
+                    throw new Error("listener failed");
+                }
+
+                batches.push([...event.changes]);
+            },
+        });
+        const roomId = "storage-edits-input-wake";
+        const room = manageSessions(server.createRoom(roomId));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "hello" });
+        await waitForStorageSnapshot();
+
+        fail = false;
+        await room.evictAll();
+
+        const restarted = manageSessions(server.createRoom(roomId));
+
+        await registerAuthorized(restarted, new TestSocket("session-2"), { io });
+        await waitForStorageSnapshot();
+
+        const edit = batches
+            .flat()
+            .find((change) => change.kind === "edit" && change.procedure === "addMessage");
+
+        expect(edit?.input?.value).toEqual({ text: "hello" });
+        expect(edit?.input?.isTruncated).toBe(false);
+        errors.mockRestore();
+    });
+
+    it("records a too-large procedure preview without dropping the edit", async () => {
+        const batches: Edit[][] = [];
+        const local = createTreaty({ user: testAuthorizeUser, presence, storage });
+        const addBlob = local.procedure.storage
+            .input(z.object({ blob: z.record(z.string(), z.string()) }))
+            .resolve((_input, { storage: docStorage }) => {
+                docStorage.messages.push(["blob"]);
+            });
+        const blobTreaty = local.router({ addBlob });
+        const io = createAuthorizedIO({ treaty: blobTreaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-input-large"));
+        const socket = new TestSocket("session-1");
+        const blob = Object.fromEntries(
+            Array.from({ length: 20 }, (_, index) => [`k${index}`, "x".repeat(128)]),
+        );
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).addBlob({ blob });
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.procedure === "addBlob");
+
+        expect(edit?.input?.value).toBeNull();
+        expect(edit?.input?.isTooLarge).toBe(true);
+        expect(messagesFrom(edit?.update ? [edit.update] : [])).toEqual(["blob"]);
+    });
+
+    it("records the edit when the procedure input preview cannot be built", async () => {
+        const batches: Edit[][] = [];
+        const local = createTreaty({ user: testAuthorizeUser, presence, storage });
+        const addCircular = local.procedure.storage
+            .input({
+                "~standard": {
+                    validate: () => {
+                        const value: { self?: unknown } = {};
+
+                        value.self = value;
+
+                        return { value };
+                    },
+                    vendor: "pluv-test",
+                    version: 1,
+                },
+            })
+            .resolve((_input, { storage: docStorage }) => {
+                docStorage.messages.push(["circular"]);
+            });
+        const circularTreaty = local.router({ addCircular });
+        const io = createAuthorizedIO({ treaty: circularTreaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+            onStorageEdits: (event) => {
+                batches.push([...event.changes]);
+            },
+        });
+        const room = manageSessions(server.createRoom("storage-edits-input-fail"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).addCircular({});
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.procedure === "addCircular");
+
+        expect(edit?.kind).toBe("edit");
+        expect(edit?.input?.value).toBeNull();
+        expect(edit?.input?.isTooLarge).toBe(false);
+        expect(messagesFrom(edit?.update ? [edit.update] : [])).toEqual(["circular"]);
     });
 
     it("writes no edit rows without a listener and clears rows left behind", async () => {
@@ -878,6 +1077,7 @@ describe("IORoom storage edits", () => {
         await persistence.appendStorageEdits(roomId, { baseRecorded: false, seq: 1 }, [
             {
                 accepted: false,
+                input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
                 kind: "edit",
                 operator: null,
                 procedure: null,

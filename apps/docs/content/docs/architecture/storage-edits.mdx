@@ -13,6 +13,22 @@ A `base` is the document loaded with the room. It has the encoded document and t
 
 An `edit` is a later change. It has the encoded update, the end clocks of that update, and the user, operator, and procedure when the write came from a session or a storage call. A write with no session has those three as `null`.
 
+When the server ran a storage procedure, the edit may also include an `input` preview of the call args. The preview is JSON, not the original JS value.
+
+`input.value` is the truncated args. The preview is bounded:
+
+- strings and omitted key names keep 128 characters
+- arrays keep 16 items
+- nested objects keep 16 keys
+- the preview walks up to 64 top-level keys
+- nesting deeper than 4 becomes `"…"`
+- `input.value` stays within 2048 UTF-8 bytes
+- the source args stay within 64KB
+
+`input.isTruncated` means a stored value was cut, an omitted key name was cut, or `omittedKeys` could not list every dropped key. `input.omittedKeys` lists up to 16 top-level keys left out of the preview. A dropped key can leave `isTruncated` false.
+
+`input.isTooLarge` means nothing fit, or the args were larger than 64KB, so `input.value` is `null`. A client-local storage call still only has the procedure name. A failed preview looks the same as no preview. The preview is persisted with the edit until the row is dropped. Truncation does not hide secrets. The preview is metadata for reading the edit.
+
 `seq` orders the entries for that room. The same `seq` is never used for a different change.
 
 ## Delivery

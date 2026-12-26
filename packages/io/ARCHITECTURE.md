@@ -86,21 +86,21 @@ Treaty storage `prepare` is the same shape: `{ $suspended: true }`, then `delive
 
 ## Who owns what
 
-| You need                                               | Look at                                                                                     |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| Message handlers, document, pending storage sends      | `packages/io/src/IORoom.ts`                                                                 |
-| Sockets, queue, broadcast, snapshot timer, retries     | `packages/io/src/RoomSessionManager/RoomSessionManager.ts`                                  |
-| Room API for session manager or facet                  | `SessionRoom["~"]` in `packages/io/src/types.ts`                                            |
-| One-at-a-time task queue                               | `packages/io/src/SerialQueue.ts` (`finish` steps off, then commits later)                   |
-| Ordering treaty storage commits                        | `packages/io/src/CommitGate.ts`                                                             |
-| In-memory doc, pending client updates, seal/generation | `packages/io/src/StorageSnapshot.ts`                                                        |
-| `onStorageEdits` batches                               | `packages/io/src/StorageEdits/StorageEdits.ts` and related files                            |
-| `storageEdits.subscribe`                               | `packages/io/src/ServerStorageEdits.ts`                                                     |
-| Hosted RPC wrapper                                     | `packages/platform/src/RoomFacet.ts`                                                        |
-| DO and facet wiring                                    | `packages/cli/src/room/supervisor.ts`, `packages/platform/src/loadUserFacet.ts`             |
-| Cloudflare persistence and hibernation                 | `packages/platform-cloudflare/src/CloudflarePlatform.ts`                                    |
-| Node `ws`                                              | `packages/platform-node/src/NodePlatform.ts`, `packages/platform-node/src/NodeWebSocket.ts` |
-| Built-in `$` wire protocol                             | `packages/io/src/createSessionRouter.ts`, `packages/io/src/createStorageRouter.ts`          |
+| You need                                               | Look at                                                                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Message handlers, document, pending storage sends      | `packages/io/src/IORoom.ts`                                                                            |
+| Sockets, queue, broadcast, snapshot timer, retries     | `packages/io/src/RoomSessionManager/RoomSessionManager.ts`                                             |
+| Room API for session manager or facet                  | `SessionRoom["~"]` in `packages/io/src/types.ts`                                                       |
+| One-at-a-time task queue                               | `packages/io/src/SerialQueue.ts` (`finish` steps off, then commits later)                              |
+| Ordering treaty storage commits                        | `packages/io/src/CommitGate.ts`                                                                        |
+| In-memory doc, pending client updates, seal/generation | `packages/io/src/StorageSnapshot.ts`                                                                   |
+| `onStorageEdits` batches                               | `packages/io/src/StorageEdits/StorageEdits.ts` and related files, including `previewProcedureInput.ts` |
+| `storageEdits.subscribe`                               | `packages/io/src/ServerStorageEdits.ts`                                                                |
+| Hosted RPC wrapper                                     | `packages/platform/src/RoomFacet.ts`                                                                   |
+| DO and facet wiring                                    | `packages/cli/src/room/supervisor.ts`, `packages/platform/src/loadUserFacet.ts`                        |
+| Cloudflare persistence and hibernation                 | `packages/platform-cloudflare/src/CloudflarePlatform.ts`                                               |
+| Node `ws`                                              | `packages/platform-node/src/NodePlatform.ts`, `packages/platform-node/src/NodeWebSocket.ts`            |
+| Built-in `$` wire protocol                             | `packages/io/src/createSessionRouter.ts`, `packages/io/src/createStorageRouter.ts`                     |
 
 Session `$` events (presence, ping, list users) are routed in the session manager. Storage and user-defined events go through `IORoom._message`.
 
@@ -171,6 +171,8 @@ These names get mixed up a lot.
 | `onStorageEdits`    | `StorageEdits`                                             | At-least-once when a listener is set. The app sets it on `io.server()`. Another listener may also call `server.storageEdits.subscribe` before `createRoom`. Each edit stays until every subscriber returns and a stored snapshot contains that change. The same `seq` can arrive again and is never reused for a different change. A room with no `onStorageEdits` listener and no subscriber writes no rows, and a later wake with no listener deletes rows left behind. The windows below are where a `seq` and an in-memory draft end up after a throw, a wake, or a new process. |
 
 `seq` only orders these rows. It is not a CRDT clock. The snapshot is the full document. It does not stand in for a change this listener has not been given.
+
+A server-run storage commit may attach an `input` preview of the procedure args. `input.value` is the truncated JSON args. `input.isTruncated`, `input.omittedKeys`, and `input.isTooLarge` describe that cut. The preview is bounded: 128-character strings and omitted key names, 16 array items, 16 nested object keys, depth 4, 64 top-level keys walked, 16 omitted key names, 2048 bytes of `value`, and 64KB of source args. Client-local `$updateStorage` writes keep the procedure name and leave that preview empty. A failed preview looks the same as no preview. The preview is persisted with the row and is not redacted. Delivery, `seq`, and snapshot coverage still use the update bytes.
 
 A subscribe on `server.storageEdits` uses that same stream. `createRoom` starts room init before it returns, so the subscriber has to attach before that call. If only a subscriber is set, the room still records and delivers. If `onStorageEdits` and a subscriber are both set, each receives the same `base` and `edit` records. A throw in one listener does not skip the others. Every listener must return before the room accepts that `seq`.
 
@@ -245,7 +247,7 @@ Names starting with `$` are protocol, not app events. They are defined in `creat
 - **`$getOthers`** (client → server): Snapshot of other participants for this user. Reply **`$othersReceived`** (self only).
 - **`$listUsers`** (client → server): Paginated participant list. Reply **`$usersPage`** (self only).
 - **`$invokePresenceProcedure`** (client → server, session router): Runs a treaty presence procedure on the server for this connection. Reply **`$presenceProcedureResult`** (self). Others still get **`$presenceUpdated`**. Registered via **`rpc`** in `createSessionRouter`; treaty work runs on the **`SessionProtocolHost`** from `RoomSessionManager`. Dispatched with **`_runSessionRpc`** (structured RPC errors, not `$error` alone).
-- **`$invokeStorageProcedure`** (client → server, session router, not the storage router): Runs a treaty storage procedure on the server. The commit path is the same as host `__experimental_storage`. Reply **`$storageProcedureResult`** (self) after that commit settles. Others get **`$storageUpdated`**. `onStorageEdits` records `user`, `operator`, and the procedure name. Same **`rpc`** / host / **`_runSessionRpc`** path as presence invoke.
+- **`$invokeStorageProcedure`** (client → server, session router, not the storage router): Runs a treaty storage procedure on the server. The commit path is the same as host `__experimental_storage`. Reply **`$storageProcedureResult`** (self) after that commit settles. Others get **`$storageUpdated`**. `onStorageEdits` records `user`, `operator`, the procedure name, and a truncated preview of the call args. Same **`rpc`** / host / **`_runSessionRpc`** path as presence invoke.
 - **Session RPC** (`$listUsers`, invoke events): Registered with `rpc` on `PluvProcedure.config.rpc` (`reply` + `execute`). Handlers return `{ $replyEvent: { requestId, success, … } }` like other session procedures. `RoomSessionManager._runSessionRpc` reads that config, requires `requestId`, delivers the returned record on self, and maps throws to `success: false` on the configured reply event.
 - **Hosted `SessionRoom.treaty`**: On the CLI supervisor, `SessionRoom.treaty` is a stub that must not be read. Treaty invoke passes client payload to `room["~"].applyPresencePatch` / `applyStorageProcedure` (the facet in hosted deploys). Input parsing and procedure lookup happen there, not on `SessionRoom.treaty` in `RoomSessionManager`.
 

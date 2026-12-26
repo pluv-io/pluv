@@ -14,6 +14,7 @@ const row = (
     options?: { accepted?: boolean; kind?: StorageEditRecord["kind"] },
 ): StorageEditRecord => ({
     accepted: options?.accepted ?? true,
+    input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
     kind: options?.kind ?? "edit",
     operator: null,
     procedure: null,

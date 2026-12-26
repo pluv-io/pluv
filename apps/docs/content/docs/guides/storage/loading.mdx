@@ -44,7 +44,7 @@ export const ioServer = io.server({
 
 `onStorageDestroyed` is the callback to use when you want a saved copy. `onStorageSnapshot` and `onRoomMessage` run much more often, so keep that work small.
 
-`onStorageEdits` reports document changes. [Storage edits](/docs/guides/storage/edits) shows the callback. [Storage edit delivery](/docs/architecture/storage-edits) describes when a change is sent again and when a change can be left out.
+`onStorageEdits` reports document changes. A server-run storage edit may include a truncated `input` preview. [Storage edits](/docs/guides/storage/edits) shows the callback. [Storage edit delivery](/docs/architecture/storage-edits) describes what each entry contains and when a change is sent again.
 
 ```ts
 // ...
