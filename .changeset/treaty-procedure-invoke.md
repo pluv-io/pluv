@@ -8,30 +8,43 @@
 
 Treaty presence and storage procedures are callable from the client room, and React hooks match that model.
 
-- Invoke treaty commands on `room.presence` and `room.storage` (same names as on your treaty router). Callable form also works: `room.presence("select", data)`.
+- Invoke treaty commands on `room.treaty.presence` and `room.treaty.storage` (same names as on your treaty router). Callable form also works: `room.treaty.presence("select", data)`.
 
 ```ts
-room.presence.select({ id: "item-1" });
-room.storage.addMessage({ text: "hello" });
+room.treaty.presence.select({ id: "item-1" });
+room.treaty.storage.addMessage({ text: "hello" });
+```
+
+JSON snapshots and native shared types live on `room.storage`:
+
+```ts
+room.storage.getData();
+room.storage.messages.getData();
+room.storage.messages.getRawField();
+room.storage.subscribe((storage) => {});
+room.storage.messages.subscribe((messages) => {});
 ```
 
 Storage procedures throw until CRDT storage is loaded. Presence procedures throw until the local user is available.
 
-- In React, `usePresence()` and `useStorage()` return those command proxies. Do not destructure them or you lose the bound room. Read CRDT JSON with `useStorageField(key)`. That replaces the old keyed `useStorage("messages")` pattern.
+- In React, `useTreaty()` returns those command proxies. Do not destructure them or you lose the bound room. Read CRDT JSON with `storage.useData()` or `storage.messages.useData()`. Native shared types come from `storage.messages.useRawField()`.
 
 ```ts
-const presence = usePresence();
-const storage = useStorage();
-const [messages, sharedType] = useStorageField("messages");
+const t = useTreaty();
+t.presence.select({ id: "item-1" });
+t.storage.addMessage({ text: "hello" });
 
-presence.select({ id: "item-1" });
-storage.addMessage({ text: "hello" });
+const snapshot = storage.useData();
+const messages = storage.messages.useData();
+const rawMessages = storage.messages.useRawField();
 ```
 
-- Optional: `createBundle(client, { suspense: true })` makes storage hooks wait until the room has loaded storage. Wrap room UI in `<Suspense>`. `useStorageField` then types as a non-null tuple instead of `[null, null]` while connecting. If the room closes or storage becomes unavailable before load, the nearest error boundary handles the rejection.
+`useData()` can also take a selector. Prefer storage procedures for writes. `useRawField()` is the escape hatch for editors and other cases that need the native Yjs or Loro container.
+
+- Optional: `createBundle(client, { suspense: true })` makes storage hooks wait until the room has loaded storage. Wrap room UI in `<Suspense>`. `storage.messages.useData()` and `storage.messages.useRawField()` then type as defined values instead of `null` while connecting. If the room closes or storage becomes unavailable before load, the nearest error boundary handles the rejection.
 
 ```tsx
-const { PluvRoomProvider, useStorageField } = createBundle(client, { suspense: true });
+const { PluvRoomProvider, storage } = createBundle(client, { suspense: true });
 
 <PluvRoomProvider room="room-id" initialPresence={{}} initialStorage={{ messages: [] }}>
     <Suspense fallback="Loading storage...">
@@ -41,7 +54,8 @@ const { PluvRoomProvider, useStorageField } = createBundle(client, { suspense: t
 ```
 
 ```ts
-const [messages, sharedType] = useStorageField("messages");
+const messages = storage.messages.useData();
+const rawMessages = storage.messages.useRawField();
 ```
 
 Treaty authors: define procedures as before; resolvers receive `user`, a read-only presence snapshot (mutating it does not update the room), and for storage either writable `storage` or lazy `json` on presence procedures. Storage resolvers run inside `room.transact` by default; pass `{ transact: false }` when the client resolver owns its own commit (for example Loro). The server always wraps `resolve` in a transaction.
@@ -85,5 +99,5 @@ const addMessage = t.procedure.storage
         storage.messages.push([`${loaded.id}:${text}`]);
     });
 
-room.storage.addMessage({ text: "hello" });
+room.treaty.storage.addMessage({ text: "hello" });
 ```

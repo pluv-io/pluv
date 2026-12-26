@@ -317,60 +317,65 @@ if (!result.success) {
 // result.pageInfo.hasNextPage, result.pageInfo.endCursor, result.pageInfo.totalCount
 ```
 
-### PluvRoom.getStorage
+### PluvRoom.storage
 
-`getStorage(key)` returns the shared type for that field. Call this to mutate that type. Returns `null` until storage is loaded, and when `key` is missing.
+Read the document through this namespace. `getData()` returns the whole document as JSON. `storage.messages.getData()` returns one top-level field. Both return `null` when this connection has no document, and when the field is missing.
 
-With `@pluv/crdt-yjs`, the runtime value is still a native `Y.Array` / `Y.Map` / `Y.Text`. The inferred TypeScript type is the schema overlay (`YjsSchemaArray`, `YjsSchemaMap`, `YjsSchemaText`), so `toJSON()` follows `y.schema` instead of Yjs `any`. Prefer inference from `getStorage("messages")`. The overlay’s second type argument is the JSON type, such as `Record<string, string>` for a map of strings.
+`storage.messages.getRawField()` returns the shared type for that field. Call this when a procedure is the wrong tool. Returns `null` until storage is loaded, and when the field is missing.
 
-With `@pluv/crdt-loro`, the runtime value is still a native Loro container. The inferred TypeScript type is the schema overlay (`LoroSchemaList`, `LoroSchemaMap`, `LoroSchemaMovableList`, `LoroSchemaText`, `LoroSchemaTree`), so `toJSON()` follows `l.schema` instead of Loro `any`. Prefer inference from `getStorage("groceries")`. `LoroSchemaMap` follows Loro’s object generic: the first type argument is the storage object, such as `Record<string, LoroSchemaText>` for `l.loroMap(json.record(l.loroText()))` or `{ message: string; name: string }` for a closed shape, and the second is the JSON object.
+With `@pluv/crdt-yjs`, the runtime value is still a native `Y.Array` / `Y.Map` / `Y.Text`. The inferred TypeScript type is the schema overlay (`YjsSchemaArray`, `YjsSchemaMap`, `YjsSchemaText`), so `toJSON()` follows `y.schema` instead of Yjs `any`. Prefer inference from `storage.messages.getRawField()`. The overlay’s second type argument is the JSON type, such as `Record<string, string>` for a map of strings.
 
-Declare top-level fields on the treaty with `y` from `@pluv/crdt-yjs/schema`. Create nested shared types at runtime with `yjs.yText`, `yjs.yMap`, and the other helpers on `@pluv/crdt-yjs` ([Yjs storage guide](/docs/guides/storage/yjs)). A JSON snapshot is [`getStorageJson`](/docs/api-reference/client#pluvroomgetstoragejson). A listener is [`subscribe.storage`](/docs/api-reference/client#pluvroomsubscribestorage).
+With `@pluv/crdt-loro`, the runtime value is still a native Loro container. The inferred TypeScript type is the schema overlay (`LoroSchemaList`, `LoroSchemaMap`, `LoroSchemaMovableList`, `LoroSchemaText`, `LoroSchemaTree`), so `toJSON()` follows `l.schema` instead of Loro `any`. Prefer inference from `storage.groceries.getRawField()`. `LoroSchemaMap` follows Loro’s object generic: the first type argument is the storage object, such as `Record<string, LoroSchemaText>` for `l.loroMap(json.record(l.loroText()))` or `{ message: string; name: string }` for a closed shape, and the second is the JSON object.
+
+Declare top-level fields on the treaty with `y` from `@pluv/crdt-yjs/schema`. Create nested shared types at runtime with `yjs.yText`, `yjs.yMap`, and the other helpers on `@pluv/crdt-yjs` ([Yjs storage guide](/docs/guides/storage/yjs)). A listener is [`storage.subscribe`](/docs/api-reference/client#pluvroomstoragesubscribe). In React, [`storage.messages.useData`](/docs/api-reference/react#storage) reads the snapshot.
 
 ```ts
-const messages = room.getStorage("messages");
+const snapshot = room.storage.getData();
+const messages = room.storage.messages.getData();
+const sharedType = room.storage.messages.getRawField();
 ```
 
-### PluvRoom.getStorageJson
+### PluvRoom.storage.subscribe
 
-`getStorageJson()` returns the document as JSON. `getStorageJson(key)` returns that top-level field. Call this to read a snapshot. Returns `null` when this connection has no document, and when `key` is missing. The shared type is [`getStorage`](/docs/api-reference/client#pluvroomgetstorage).
+Returns `() => void`
+
+Runs the callback when a field, or the whole document, changes. The callback receives JSON.
 
 ```ts
-const storage = room.getStorageJson();
-const messages = room.getStorageJson("messages");
+const unsubscribe = room.storage.messages.subscribe((messages: string[]) => {
+  console.log(messages);
+  const sharedType = room.storage.messages.getRawField();
+});
+
+room.storage.subscribe((storage) => {
+  //                  ^? const storage: { messages: string[] };
+});
 ```
 
 ### PluvRoom.getStorageLoaded
 
 Returns `boolean`
 
-Call this before [`room.storage`](/docs/api-reference/client#pluvroomstorage). `true` when storage is synced, or when the room is offline and using its local document. [`subscribe.storageLoaded`](/docs/api-reference/client#pluvroomsubscribestorageloaded) fires when this becomes true.
+Call this before [`room.treaty.storage`](/docs/api-reference/client#pluvroomtreaty). `true` when storage is synced, or when the room is offline and using its local document. [`subscribe.storageLoaded`](/docs/api-reference/client#pluvroomsubscribestorageloaded) fires when this becomes true.
 
 ```ts
 if (room.getStorageLoaded()) {
-  room.storage.addMessage({ text: "hello" });
+  room.treaty.storage.addMessage({ text: "hello" });
 }
 ```
 
-### PluvRoom.presence
+### PluvRoom.treaty
 
-Call a treaty presence procedure through this proxy. Each call returns a promise and throws when the procedure is missing, or when the local user is not available yet. [`updateMyPresence`](/docs/api-reference/client#pluvroomupdatemypresence) writes fields directly. Do not destructure the proxy. In React, [`usePresence`](/docs/api-reference/react#usepresence).
-
-```ts
-await room.presence.select({ id: "item-1" });
-```
-
-### PluvRoom.storage
-
-Call a treaty storage procedure through this proxy. Calls return `void` and throw until [`getStorageLoaded`](/docs/api-reference/client#pluvroomgetstorageloaded) is true, without a connection id, or when the procedure is missing. Do not destructure the proxy. In React, [`useStorage`](/docs/api-reference/react#usestorage) is this proxy. [`useStorageField`](/docs/api-reference/react#usestoragefield) reads one field.
+Call a treaty procedure through this object. `treaty.presence` returns a promise and throws when the procedure is missing, or when the local user is not available yet. `treaty.storage` returns `void` and throws until [`getStorageLoaded`](/docs/api-reference/client#pluvroomgetstorageloaded) is true, without a connection id, or when the procedure is missing. [`updateMyPresence`](/docs/api-reference/client#pluvroomupdatemypresence) writes presence fields directly. Do not destructure the proxies. In React, [`useTreaty`](/docs/api-reference/react#usetreaty).
 
 ```ts
-room.storage.addMessage({ text: "hello" });
+await room.treaty.presence.select({ id: "item-1" });
+room.treaty.storage.addMessage({ text: "hello" });
 ```
 
 ### PluvRoom.server
 
-Runs a treaty procedure on the server for this connection. `room.presence` and `room.storage` run the procedure in the browser and need the resolver in the client bundle. `room.server.presence` and `room.server.storage` send the name and input to the server, which runs the server treaty and broadcasts the result.
+Runs a treaty procedure on the server for this connection. `room.treaty.presence` and `room.treaty.storage` run the procedure in the browser and need the resolver in the client bundle. `room.server.presence` and `room.server.storage` send the name and input to the server, which runs the server treaty and broadcasts the result.
 
 Each property is a function and a proxy. Do not destructure it.
 
@@ -396,7 +401,7 @@ const addMessage = useMutation({
 });
 ```
 
-The room already pushes storage and presence to React. The mutation tracks the in-flight call. Read the document with [`useStorage`](/docs/api-reference/react#usestorage) or [`useStorageField`](/docs/api-reference/react#usestoragefield).
+The room already pushes storage and presence to React. The mutation tracks the in-flight call. Read the document with [`storage.useData`](/docs/api-reference/react#storage).
 
 ### PluvRoom.redo
 
@@ -551,38 +556,6 @@ const unsubscribe = room.subscribe.roomStats((stats) => {
 });
 ```
 
-### PluvRoom.subscribe.storage
-
-Returns `() => void`
-
-Runs the callback when a field, or the whole document, changes. The callback receives JSON. [`getStorage`](/docs/api-reference/client#pluvroomgetstorage) reads the shared type once.
-
-```ts
-room.subscribe.storage("messages", (messages: string[]) => {});
-
-const unsubscribe = room.subscribe.storage.messages((messages: string[]) => {
-  console.log(messages);
-  const sharedType = room.getStorage("messages");
-});
-
-// ...
-
-// Unsubscribe to the listener later on.
-unsubscribe();
-```
-
-Pass only the callback to receive the whole document.
-
-```ts
-// Access a top-level property (serialized)
-room.subscribe.storage.messages((messages: string[]) => {});
-
-// Access to the entire storage object (serialized)
-room.subscribe.storage((storage) => {
-//                      ^? const storage: { messages: string[] };
-});
-```
-
 ### PluvRoom.subscribe.storageLoaded
 
 Returns `() => void`
@@ -605,7 +578,7 @@ When called without an origin, the origin will default to the user's connection 
 You can specify a 2nd parameter to transact with a different transaction origin.
 
 ```ts
-const messages = room.getStorage("messages");
+const messages = room.storage.messages.getRawField();
 
 room.transact((tx) => {
   messages?.push(["hello world!"]);
@@ -616,7 +589,7 @@ room.transact((tx) => {
 
 // This will also be undoable if `"user-123"` is a tracked origin.
 room.transact(() => {
-  room.get("messages").push(["hello world!"]);
+  room.storage.messages.getRawField()?.push(["hello world!"]);
 }, "user-123");
 ```
 
@@ -635,7 +608,7 @@ room.undo();
 
 Returns `Promise<void>`
 
-`updateMyPresence(patch)` writes presence fields directly and broadcasts them. `patch` is a partial presence object, or `(current) => partial`. A treaty presence procedure is [`room.presence`](/docs/api-reference/client#pluvroompresence). In React, the setter from [`useMyPresence`](/docs/api-reference/react#usemypresence) is this method.
+`updateMyPresence(patch)` writes presence fields directly and broadcasts them. `patch` is a partial presence object, or `(current) => partial`. A treaty presence procedure is [`room.treaty.presence`](/docs/api-reference/client#pluvroomtreaty). In React, the setter from [`useMyPresence`](/docs/api-reference/react#usemypresence) is this method.
 
 ```ts
 await room.updateMyPresence({ selectionId: "id_..." });

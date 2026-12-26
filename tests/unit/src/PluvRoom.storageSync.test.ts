@@ -126,12 +126,12 @@ describe.each(scenarios)("PluvRoom storage sync ($name)", ({ storage }) => {
         deliver("$storageUpdated", { state: later });
 
         expect(internal._crdtManager.doc.isEmpty()).toBe(true);
-        expect(room.getStorage("content")).toBeNull();
+        expect(room.storage.content.getRawField()).toBeNull();
 
         deliver("$storageReceived", { changeKind: "unchanged", state: earlier });
         await flush();
 
-        expect(room.getStorage("content")?.toString()).toBe("hello world");
+        expect(room.storage.content.getRawField()?.toString()).toBe("hello world");
         expect(internal._crdtManager.doc.hasPending()).toBe(false);
     });
 
@@ -147,7 +147,7 @@ describe.each(scenarios)("PluvRoom storage sync ($name)", ({ storage }) => {
 
         deliver("$storageDiff", { update: earlier });
 
-        expect(room.getStorage("content")?.toString()).toBe("hello world");
+        expect(room.storage.content.getRawField()?.toString()).toBe("hello world");
         expect(internal._crdtManager.doc.hasPending()).toBe(false);
         expect(syncCount(sent)).toBe(1);
     });

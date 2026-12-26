@@ -7,7 +7,7 @@ import {
     useConnection,
     useMyPresence,
     useOthers,
-    useStorageField,
+    storage,
     useTransact,
 } from "../../../pluv-io/yjs/platform";
 
@@ -18,7 +18,8 @@ export const PlatformRoom: FC = () => {
     const [myPresence, updateMyPresence] = useMyPresence();
     const others = useOthers();
     const broadcast = useBroadcast();
-    const [messages, sharedType] = useStorageField("messages");
+    const messages = storage.messages.useData();
+    const sharedType = storage.messages.useRawField();
     const transact = useTransact();
 
     event.RECEIVE_MESSAGE.useEvent(({ data }) => {

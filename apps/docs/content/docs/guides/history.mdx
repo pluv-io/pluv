@@ -15,7 +15,7 @@ This will allow users to apply undos and redos to Pluv storage mutations.
 * [useCanRedo](/docs/api-reference/react#usecanredo)
 * [useCanUndo](/docs/api-reference/react#usecanundo)
 * [useRedo](/docs/api-reference/react#useredo)
-* [useStorageField](/docs/api-reference/react#usestoragefield)
+* [storage](/docs/api-reference/react#storage)
 * [useUndo](/docs/api-reference/react#useundo)
 
 ## Undoing a storage mutation
@@ -40,9 +40,7 @@ export const {
   useCanRedo,
   useCanUndo,
   useUndo,
-  usePresence,
-  useStorage,
-  useStorageField,
+  storage,
   useRedo,
 } = createBundle(client);
 ```
@@ -50,7 +48,7 @@ export const {
 To get started with modifying your storage history, first make storage mutations.
 
 ```ts
-const [messages, yArray] = useStorageField("messages");
+const yArray = storage.messages.useRawField();
 
 yArray?.push(["hello"]);
 yArray?.push(["world"]);

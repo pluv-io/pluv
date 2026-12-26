@@ -19,11 +19,7 @@ const client = createClient<typeof ioServer>().config({
     wsEndpoint: ({ room }) => `ws://127.0.0.1:8787/api/pluv/room/${room}`,
 });
 
-export const {
-    PluvRoomProvider,
-    useMyPresence,
-    useOthers,
-    usePresence,
-    useStorage,
-    useStorageField,
-} = createBundle(client, { suspense: true });
+export const { PluvRoomProvider, storage, useMyPresence, useOthers, useTreaty } = createBundle(
+    client,
+    { suspense: true },
+);

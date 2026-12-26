@@ -385,14 +385,14 @@ describe("pluv dev", () => {
             await room.server.storage.stamp({});
             await waitFor(
                 "the first stamp",
-                () => room.getStorageJson()?.meta.stamp === `v1:${roomMarker}`,
+                () => room.storage.getData()?.meta.stamp === `v1:${roomMarker}`,
                 10_000,
             );
 
             await room.server.storage.writeNote({ text: "kept-across-reload" });
             await waitFor(
                 "the note write",
-                () => room.getStorageJson()?.meta.note === "kept-across-reload",
+                () => room.storage.getData()?.meta.note === "kept-across-reload",
                 10_000,
             );
             await delay(1_500);
@@ -431,18 +431,18 @@ describe("pluv dev", () => {
             await waitFor("the room after reload", () => roomReady(reloaded), 20_000);
             await waitFor(
                 "storage after reload",
-                () => reloaded.getStorageJson()?.meta.note === "kept-across-reload",
+                () => reloaded.storage.getData()?.meta.note === "kept-across-reload",
                 10_000,
             );
 
             await reloaded.server.storage.stamp({});
             await waitFor(
                 "the reloaded stamp",
-                () => reloaded.getStorageJson()?.meta.stamp === `v2:${roomMarker}`,
+                () => reloaded.storage.getData()?.meta.stamp === `v2:${roomMarker}`,
                 10_000,
             );
 
-            expect(reloaded.getStorageJson()?.meta.note).toBe("kept-across-reload");
+            expect(reloaded.storage.getData()?.meta.note).toBe("kept-across-reload");
             await reloaded.disconnect();
         } catch (error) {
             throw new Error(

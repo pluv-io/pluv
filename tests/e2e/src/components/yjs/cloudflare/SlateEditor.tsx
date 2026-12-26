@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import type { Descendant, Node } from "slate";
 import { createEditor, Editor, Transforms } from "slate";
 import { Editable, Slate, withReact } from "slate-react";
-import { useStorageField } from "../../../pluv-io/yjs/cloudflare";
+import { storage } from "../../../pluv-io/yjs/cloudflare";
 
 const initialValue: Descendant[] = [
     {
@@ -16,7 +16,7 @@ const initialValue: Descendant[] = [
 export interface SlateEditorProps {}
 
 export const SlateEditor: FC<SlateEditorProps> = () => {
-    const [, sharedType] = useStorageField("slate");
+    const sharedType = storage.slate.useRawField();
 
     const editor = useMemo(() => {
         if (!sharedType) return null;

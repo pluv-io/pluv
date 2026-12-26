@@ -247,15 +247,11 @@ room.subscribe.error((error) => {
     expectTypeOf(error.message).toEqualTypeOf<string>();
 });
 
-room.subscribe.storage("messages", (messages) => {
+room.storage.messages.subscribe((messages) => {
     expectTypeOf<typeof messages>().toEqualTypeOf<string[]>();
 });
 
-room.subscribe.storage.messages((messages) => {
-    expectTypeOf<typeof messages>().toEqualTypeOf<string[]>();
-});
-
-room.subscribe.storage((exampleStorage) => {
+room.storage.subscribe((exampleStorage) => {
     expectTypeOf<typeof exampleStorage>().toEqualTypeOf<{ messages: string[] }>();
 });
 
@@ -348,10 +344,7 @@ room.subscribe.event.receiveMessage((event) => {
     // @ts-expect-error
     expectTypeOf<(typeof event)["data"]>().toEqualTypeOf<{}>();
 });
-room.subscribe.storage("messages", (messages) => {
-    expectTypeOf<typeof messages>().toEqualTypeOf<string[]>();
-});
-room.subscribe.storage.messages((messages) => {
+room.storage.messages.subscribe((messages) => {
     expectTypeOf<typeof messages>().toEqualTypeOf<string[]>();
 });
 room.subscribe.myPresence((myPresence) => {
@@ -380,49 +373,49 @@ expectTypeOf(room.getDoc()).toEqualTypeOf<
     >
 >();
 
-expectTypeOf(room.presence).toHaveProperty("select");
-expectTypeOf(room.presence).not.toHaveProperty("addMessage");
-expectTypeOf(room.storage).toHaveProperty("addMessage");
-expectTypeOf(room.storage).not.toHaveProperty("select");
+expectTypeOf(room.treaty.presence).toHaveProperty("select");
+expectTypeOf(room.treaty.presence).not.toHaveProperty("addMessage");
+expectTypeOf(room.treaty.storage).toHaveProperty("addMessage");
+expectTypeOf(room.treaty.storage).not.toHaveProperty("select");
 
-expectTypeOf(room.presence.select).toBeCallableWith({ id: "item" });
-expectTypeOf(room.presence.select).toBeCallableWith({ id: null });
-expectTypeOf(room.presence.select).parameters.toEqualTypeOf<[{ id: string | null }]>();
-expectTypeOf(room.presence.select).returns.toEqualTypeOf<Promise<void>>();
-expectTypeOf(room.presence).toBeCallableWith("select", { id: "item" });
-expectTypeOf(room.presence).toBeCallableWith("select", { id: null });
+expectTypeOf(room.treaty.presence.select).toBeCallableWith({ id: "item" });
+expectTypeOf(room.treaty.presence.select).toBeCallableWith({ id: null });
+expectTypeOf(room.treaty.presence.select).parameters.toEqualTypeOf<[{ id: string | null }]>();
+expectTypeOf(room.treaty.presence.select).returns.toEqualTypeOf<Promise<void>>();
+expectTypeOf(room.treaty.presence).toBeCallableWith("select", { id: "item" });
+expectTypeOf(room.treaty.presence).toBeCallableWith("select", { id: null });
 
-expectTypeOf(room.storage.addMessage).toBeCallableWith({ text: "hello" });
-expectTypeOf(room.storage.addMessage).parameters.toEqualTypeOf<[{ text: string }]>();
-expectTypeOf(room.storage.addMessage).returns.toBeVoid();
-expectTypeOf(room.storage.loadMessage).returns.toBeVoid();
-expectTypeOf(room.storage("addMessage", { text: "hello" })).toEqualTypeOf<void>();
-expectTypeOf(room.storage("loadMessage", { text: "hello" })).toEqualTypeOf<void>();
-expectTypeOf(room.storage).toBeCallableWith("addMessage", { text: "world" });
+expectTypeOf(room.treaty.storage.addMessage).toBeCallableWith({ text: "hello" });
+expectTypeOf(room.treaty.storage.addMessage).parameters.toEqualTypeOf<[{ text: string }]>();
+expectTypeOf(room.treaty.storage.addMessage).returns.toBeVoid();
+expectTypeOf(room.treaty.storage.loadMessage).returns.toBeVoid();
+expectTypeOf(room.treaty.storage("addMessage", { text: "hello" })).toEqualTypeOf<void>();
+expectTypeOf(room.treaty.storage("loadMessage", { text: "hello" })).toEqualTypeOf<void>();
+expectTypeOf(room.treaty.storage).toBeCallableWith("addMessage", { text: "world" });
 
-void room.presence.select({ id: "item" });
-void room.presence("select", { id: null });
-room.storage.addMessage({ text: "hello" });
-room.storage("addMessage", { text: "world" });
+void room.treaty.presence.select({ id: "item" });
+void room.treaty.presence("select", { id: null });
+room.treaty.storage.addMessage({ text: "hello" });
+room.treaty.storage("addMessage", { text: "world" });
 
 // @ts-expect-error presence input must match the procedure schema
-void room.presence.select({ id: 1 });
+void room.treaty.presence.select({ id: 1 });
 // @ts-expect-error presence input does not accept storage fields
-void room.presence.select({ text: "hello" });
+void room.treaty.presence.select({ text: "hello" });
 // @ts-expect-error presence procedures do not take a senderId on the client
-void room.presence.select({ id: "item" }, "sender-id");
+void room.treaty.presence.select({ id: "item" }, "sender-id");
 // @ts-expect-error unknown presence procedure
-void room.presence.missing({ id: null });
+void room.treaty.presence.missing({ id: null });
 // @ts-expect-error storage procedure name is not a presence procedure
-void room.presence("addMessage", { text: "hello" });
+void room.treaty.presence("addMessage", { text: "hello" });
 // @ts-expect-error presence procedure name is not a storage procedure
-room.storage("select", { id: null });
+room.treaty.storage("select", { id: null });
 // @ts-expect-error storage input must match the procedure schema
-room.storage.addMessage({ text: 1 });
+room.treaty.storage.addMessage({ text: 1 });
 // @ts-expect-error storage input does not accept presence fields
-room.storage.addMessage({ id: "item" });
+room.treaty.storage.addMessage({ id: "item" });
 // @ts-expect-error unknown storage procedure
-room.storage.missing({ text: "hello" });
+room.treaty.storage.missing({ text: "hello" });
 
 expectTypeOf(room.server.presence.select).toBeCallableWith({ id: "item" });
 expectTypeOf(room.server.presence.select).parameters.toEqualTypeOf<[{ id: string | null }]>();
@@ -483,14 +476,13 @@ void sessions.__experimental_storage({ senderId: "sender-id" }).missing({ text: 
 
 const {
     PluvRoomProvider,
+    storage: storageHooks,
     useDoc,
     useOther,
     useOthers,
-    usePresence,
     useRoomError,
     useRoomStats,
-    useStorage,
-    useStorageField,
+    useTreaty,
 } = createBundle(client);
 
 useRoomError((error) => {
@@ -519,30 +511,30 @@ useRoomError((error) => {
     <div />
 </PluvRoomProvider>;
 
-const storageMessages = useStorageField("messages");
-const presence = usePresence();
-const storageCommands = useStorage();
+const storageMessages = storageHooks.messages.useData();
+const storageMessagesRaw = storageHooks.messages.useRawField();
+const t = useTreaty();
 
-expectTypeOf(presence.select).toBeCallableWith({ id: "item" });
-expectTypeOf(presence.select).parameters.toEqualTypeOf<[{ id: string | null }]>();
-expectTypeOf(presence).toBeCallableWith("select", { id: null });
-expectTypeOf(storageCommands.addMessage).toBeCallableWith({ text: "hello" });
-expectTypeOf(storageCommands.addMessage).parameters.toEqualTypeOf<[{ text: string }]>();
-expectTypeOf(storageCommands).toBeCallableWith("addMessage", { text: "world" });
+expectTypeOf(t.presence.select).toBeCallableWith({ id: "item" });
+expectTypeOf(t.presence.select).parameters.toEqualTypeOf<[{ id: string | null }]>();
+expectTypeOf(t.presence).toBeCallableWith("select", { id: null });
+expectTypeOf(t.storage.addMessage).toBeCallableWith({ text: "hello" });
+expectTypeOf(t.storage.addMessage).parameters.toEqualTypeOf<[{ text: string }]>();
+expectTypeOf(t.storage).toBeCallableWith("addMessage", { text: "world" });
 
-void presence.select({ id: "item" });
-storageCommands.addMessage({ text: "hello" });
+void t.presence.select({ id: "item" });
+t.storage.addMessage({ text: "hello" });
 
 // @ts-expect-error presence input must match the procedure schema
-void presence.select({ id: 1 });
+void t.presence.select({ id: 1 });
 // @ts-expect-error storage input must match the procedure schema
-storageCommands.addMessage({ text: 1 });
+t.storage.addMessage({ text: 1 });
 // @ts-expect-error unknown presence procedure
-presence.missing({ id: null });
+t.presence.missing({ id: null });
 // @ts-expect-error unknown storage procedure
-storageCommands.missing({ text: "hello" });
-// @ts-expect-error useStorageField keys must be storage fields
-useStorageField("missing");
+t.storage.missing({ text: "hello" });
+// @ts-expect-error storage field keys must exist on the schema
+storageHooks.missing.useData();
 
 expectTypeOf(useRoomStats()).toEqualTypeOf<{ connectionCount: number; userCount: number }>();
 expectTypeOf(useRoomStats((stats) => stats.userCount)).toEqualTypeOf<number>();
@@ -555,26 +547,19 @@ expectTypeOf(useOther).toBeCallableWith("example-user-id", (other) => other.kind
 });
 expectTypeOf(useOthers).toBeCallableWith((others) => others, { kinds: ["operator"] });
 
-expectTypeOf(storageMessages[0]).toEqualTypeOf<string[] | null>();
-expectTypeOf(storageMessages[1]).toEqualTypeOf<YjsSchemaArray<string, string> | null>();
-
-expectTypeOf(storageMessages).toEqualTypeOf<
-    [data: null, sharedType: null] | [data: string[], sharedType: YjsSchemaArray<string, string>]
+expectTypeOf(storageMessages).toEqualTypeOf<string[] | null>();
+expectTypeOf(storageMessagesRaw).toEqualTypeOf<YjsSchemaArray<string, string> | null>();
+expectTypeOf(storageHooks.useData()).toEqualTypeOf<{ messages: string[] } | null>();
+expectTypeOf(storageHooks.messages.useData((messages) => messages.length)).toEqualTypeOf<
+    number | null
 >();
 
-const { useStorageField: useStorageFieldSuspense } = createBundle(client, { suspense: true });
+const { storage: storageSuspense } = createBundle(client, { suspense: true });
 
-expectTypeOf(useStorageFieldSuspense("messages")).toEqualTypeOf<
-    [data: string[], sharedType: YjsSchemaArray<string, string>]
+expectTypeOf(storageSuspense.messages.useData()).toEqualTypeOf<string[]>();
+expectTypeOf(storageSuspense.messages.useRawField()).toEqualTypeOf<
+    YjsSchemaArray<string, string>
 >();
-
-const [storageMessagesData, storageMessagesSharedType] = storageMessages;
-
-if (storageMessagesSharedType) {
-    expectTypeOf(storageMessagesData).toEqualTypeOf<string[]>();
-} else {
-    expectTypeOf(storageMessagesData).toEqualTypeOf<null>();
-}
 
 expectTypeOf(useDoc()).toEqualTypeOf<
     CrdtDocLike<
@@ -650,8 +635,11 @@ nestedTreaty.procedure.storage.resolve((_input, { storage: nestedDocStorage }) =
     nestedDocStorage.chats.set("chat5", "plain");
 });
 
-expectTypeOf(room.getStorage("messages")).toEqualTypeOf<YjsSchemaArray<string, string> | null>();
-const storedMessages = room.getStorage("messages");
+expectTypeOf(room.storage.messages.getRawField()).toEqualTypeOf<YjsSchemaArray<
+    string,
+    string
+> | null>();
+const storedMessages = room.storage.messages.getRawField();
 if (storedMessages) {
     storedMessages satisfies YArray<string>;
 }

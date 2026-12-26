@@ -6,7 +6,7 @@ import {
     useMyself,
     useOthers,
     useRedo,
-    useStorageField,
+    storage,
     useTransact,
     useUndo,
 } from "../../../pluv-io/yjs/cloudflare";
@@ -14,7 +14,8 @@ import {
 export type StorageRoomProps = Record<string, never>;
 
 export const StorageRoom: FC<StorageRoomProps> = () => {
-    const [messages, sharedType] = useStorageField("messages");
+    const messages = storage.messages.useData();
+    const sharedType = storage.messages.useRawField();
 
     const myself = useMyself((myUser) => myUser.data?.id);
     const others = useOthers((otherUsers) => otherUsers.map((other) => other.data?.id));

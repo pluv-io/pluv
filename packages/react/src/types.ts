@@ -19,12 +19,11 @@ import type {
     MaybePromise,
     ParticipantKindOptions,
     ParticipantKindsOptions,
-    PresenceProcedureProxy,
     PublicEventKey,
     RoomLike,
     RoomError,
     RoomStats,
-    StorageProcedureProxy,
+    TreatyApi,
     UpdateMyPresenceAction,
 } from "@pluv/types";
 import type { Dispatch, FC, ReactNode } from "react";
@@ -33,12 +32,32 @@ export interface PluvProviderProps {
     children?: ReactNode;
 }
 
-/**
- * Storage is all-or-nothing, so a union (not two nullable slots) lets one check narrow both.
- */
-export type UseStorageResult<TData extends unknown, TSharedType extends unknown> =
-    | [data: null, sharedType: null]
-    | [data: TData, sharedType: TSharedType];
+export type StorageDataHook<TData, TSuspense extends boolean = false> = {
+    (): TSuspense extends true ? TData : TData | null;
+    <TSelected>(
+        selector: (data: TData) => TSelected,
+        options?: SubscriptionHookOptions<TSelected | null>,
+    ): TSuspense extends true ? TSelected : TSelected | null;
+};
+
+export type StorageFieldBundle<TData, TShared, TSuspense extends boolean = false> = {
+    useData: StorageDataHook<TData, TSuspense>;
+    useRawField: () => TSuspense extends true ? TShared : TShared | null;
+};
+
+export type StorageBundle<
+    TJson extends Record<string, any>,
+    TStorage extends Record<string, any>,
+    TSuspense extends boolean = false,
+> = {
+    useData: StorageDataHook<TJson, TSuspense>;
+} & {
+    [TKey in keyof TJson & keyof TStorage]: StorageFieldBundle<
+        TJson[TKey],
+        TStorage[TKey],
+        TSuspense
+    >;
+};
 
 type BaseRoomProviderProps<TDefs extends ClientDefs> = {
     children?: ReactNode;
@@ -93,6 +112,7 @@ export interface CreateBundle<
 
     // proxies
     event: EventProxy<TDefs>;
+    storage: StorageBundle<InferJson<TDefs["storage"]>, InferStorage<TDefs["storage"]>, TSuspense>;
 
     // hooks
     useBroadcast: () => BroadcastProxy<TDefs["io"]>;
@@ -136,7 +156,6 @@ export interface CreateBundle<
         ) => TValue,
         options?: SubscriptionHookOptions<TValue> & ParticipantKindsOptions,
     ) => TValue;
-    usePresence: () => PresenceProcedureProxy<TDefs["treaty"]["_defs"]["procedures"]["presence"]>;
     useRedo: () => () => void;
     useRoom: () => RoomLike<
         TDefs["io"],
@@ -151,17 +170,7 @@ export interface CreateBundle<
         selector?: (stats: RoomStats) => TValue,
         options?: SubscriptionHookOptions<TValue> & ParticipantKindsOptions,
     ) => TValue;
-    useStorage: () => StorageProcedureProxy<TDefs["treaty"]["_defs"]["procedures"]["storage"]>;
-    useStorageField: <
-        TKey extends keyof InferJson<TDefs["storage"]>,
-        TData extends unknown = InferJson<TDefs["storage"]>[TKey],
-    >(
-        key: TKey,
-        selector?: (data: InferJson<TDefs["storage"]>[TKey]) => TData,
-        options?: SubscriptionHookOptions<TData | null>,
-    ) => TSuspense extends true
-        ? [data: TData, sharedType: InferStorage<TDefs["storage"]>[TKey]]
-        : UseStorageResult<TData, InferStorage<TDefs["storage"]>[TKey]>;
+    useTreaty: () => TreatyApi<TDefs["treaty"]>;
     useTransact: () => (
         fn: (storage: InferStorage<TDefs["storage"]>) => void,
         origin?: string,

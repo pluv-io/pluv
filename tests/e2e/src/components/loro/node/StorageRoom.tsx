@@ -4,7 +4,7 @@ import {
     useCanRedo,
     useCanUndo,
     useRedo,
-    useStorageField,
+    storage,
     useTransact,
     useUndo,
 } from "../../../pluv-io/loro/node";
@@ -12,7 +12,7 @@ import {
 export type StorageRoomProps = Record<string, never>;
 
 export const StorageRoom: FC<StorageRoomProps> = () => {
-    const [messages] = useStorageField("messages");
+    const messages = storage.messages.useData();
 
     const canUndo = useCanUndo();
     const canRedo = useCanRedo();
