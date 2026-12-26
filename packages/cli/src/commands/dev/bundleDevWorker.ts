@@ -1,7 +1,7 @@
 import { rename } from "node:fs/promises";
 import { resolve } from "node:path";
 import * as esbuild from "esbuild";
-import { workerdEsbuild } from "../../workerdEsbuild";
+import { workerdEsbuild } from "../../bundle/workerdEsbuild";
 import { distFile } from "./distFile";
 
 type BundleDevWorkerOptions = {

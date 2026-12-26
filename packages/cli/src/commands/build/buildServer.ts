@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import * as esbuild from "esbuild";
-import { workerdEsbuild } from "../../workerdEsbuild";
+import { workerdEsbuild } from "../../bundle/workerdEsbuild";
 
 type BuildServerOptions = {
     cwd: string;

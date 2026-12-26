@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import type { PluvConfig } from "../../schemas";
-import { workerdEsbuild } from "../../workerdEsbuild";
+import { workerdEsbuild } from "../../bundle/workerdEsbuild";
 import { bundleDevWorker } from "./bundleDevWorker";
 import { devDir } from "./devDir";
 import { distFile } from "./distFile";
