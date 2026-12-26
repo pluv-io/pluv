@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import type { PluvConfig } from "../../schemas";
+import { workerdEsbuild } from "../../bundle/workerdEsbuild";
 import { bundleDevWorker } from "./bundleDevWorker";
 import { devDir } from "./devDir";
 import { distFile } from "./distFile";
@@ -41,16 +42,11 @@ export const watchDevProject = async (
 
     await mkdir(generated, { recursive: true });
     await esbuild.build({
+        ...workerdEsbuild,
         absWorkingDir: dirname(facetEntry),
-        bundle: true,
-        conditions: ["workerd", "worker", "import"],
         entryPoints: [facetEntry],
         external: ["cloudflare:workers", "server.js"],
-        format: "esm",
-        logLevel: "silent",
         outfile: facetBundle,
-        platform: "neutral",
-        target: "esnext",
     });
 
     let previousVersion: string | undefined;
@@ -58,16 +54,12 @@ export const watchDevProject = async (
     let pending = Promise.resolve();
 
     const context = await esbuild.context({
+        ...workerdEsbuild,
         absWorkingDir: cwd,
-        bundle: true,
-        conditions: ["workerd", "worker", "import"],
         entryPoints: [config.entry],
         external: ["cloudflare:workers"],
         banner: { js: roomEnvBanner(env) },
-        format: "esm",
-        logLevel: "silent",
         outfile: serverModule,
-        platform: "neutral",
         plugins: [
             {
                 name: "pluv-dev-reload",
@@ -132,7 +124,6 @@ export const watchDevProject = async (
                 },
             },
         ],
-        target: "esnext",
     });
 
     await context.watch();

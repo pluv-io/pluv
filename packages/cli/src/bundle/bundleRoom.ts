@@ -2,15 +2,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import * as esbuild from "esbuild";
-
-const shared = {
-    bundle: true,
-    format: "esm" as const,
-    platform: "neutral" as const,
-    target: "esnext" as const,
-    conditions: ["workerd", "worker", "import"],
-    logLevel: "silent" as const,
-};
+import { workerdEsbuild } from "./workerdEsbuild";
 
 export type BundleRoomOptions = {
     /** Module whose default export is the `io.server()` result. */
@@ -50,7 +42,7 @@ export const bundleRoom = async (options: BundleRoomOptions): Promise<BundleRoom
     const facetEntry = options.facetEntry ?? defaultFacetEntry();
 
     await esbuild.build({
-        ...shared,
+        ...workerdEsbuild,
         absWorkingDir: options.absWorkingDir ?? dirname(options.userEntry),
         entryPoints: [options.userEntry],
         outfile: serverModule,
@@ -60,7 +52,7 @@ export const bundleRoom = async (options: BundleRoomOptions): Promise<BundleRoom
     await copyFile(serverModule, serverBundle);
 
     await esbuild.build({
-        ...shared,
+        ...workerdEsbuild,
         absWorkingDir: options.facetAbsWorkingDir ?? dirname(facetEntry),
         entryPoints: [facetEntry],
         outfile: facetBundle,

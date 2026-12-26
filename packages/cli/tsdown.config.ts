@@ -10,7 +10,7 @@ export default defineConfig({
         program: "src/program.tsx",
         supervisor: "src/room/supervisor.ts",
         facet: "src/room/facet.ts",
-        bundle: "src/bundle.ts",
+        bundle: "src/bundle/index.ts",
     },
     outExtensions: () => ({ js: ".js", dts: ".d.ts" }),
     target: "esnext",
