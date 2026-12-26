@@ -4,6 +4,7 @@ import type { StorageEditRecord } from "../../../packages/io/src/storageEditReco
 
 const record = (seq: number, update: string, accepted = false): StorageEditRecord => ({
     accepted,
+    input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
     kind: "edit",
     operator: null,
     procedure: null,

@@ -21,6 +21,10 @@ import type { PluvRouter } from "./PluvRouter";
 import { RoomStorage } from "./RoomStorage";
 import { StorageEdits } from "./StorageEdits";
 import {
+    emptyProcedureInputPreview,
+    previewProcedureInput,
+} from "./StorageEdits/previewProcedureInput";
+import {
     StorageSnapshot,
     type SnapshotSaveResult,
     type StorageSnapshotSaveEvent,
@@ -499,6 +503,7 @@ export class IORoom<T extends IODefs = IODefs>
 
         if (update) {
             this._edits?.reserve(doc, {
+                input: this._previewStorageProcedureInput({ data, procedure }),
                 operator: actor.operator,
                 procedure: name,
                 update,
@@ -536,6 +541,26 @@ export class IORoom<T extends IODefs = IODefs>
             connectionId: actor.id,
             storageDirty: true,
         };
+    }
+
+    /** Best-effort args preview. A throw here must not fail the write. */
+    private _previewStorageProcedureInput(params: {
+        data: unknown;
+        procedure: TreatyProcedureLike<"storage">;
+    }) {
+        const { data, procedure } = params;
+
+        try {
+            const parsed = procedure.prepared
+                ? data
+                : procedure.config.input
+                  ? parsePluvSchema(procedure.config.input, data)
+                  : data;
+
+            return previewProcedureInput(parsed);
+        } catch {
+            return emptyProcedureInputPreview();
+        }
     }
 
     private async _close(session: RoomSessionSnapshot<T>): Promise<RoomEffects<T>> {

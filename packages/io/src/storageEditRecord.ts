@@ -1,6 +1,10 @@
-import type { OperatorUser } from "@pluv/types";
+import type { JsonObject, OperatorUser } from "@pluv/types";
 import type { IODefs } from "./IODefs";
-import type { IOStorageEdit, IOStorageEditDraft } from "./types";
+import {
+    emptyProcedureInputPreview,
+    isStorageEditInput,
+} from "./StorageEdits/previewProcedureInput";
+import type { IOStorageEdit, IOStorageEditDraft, IOStorageEditInput } from "./types";
 
 /**
  * One `base` or `edit` waiting in the room's persistence. `seq` is the primary
@@ -9,6 +13,7 @@ import type { IOStorageEdit, IOStorageEditDraft } from "./types";
  */
 export type StorageEditRecord = {
     accepted: boolean;
+    input: IOStorageEditInput;
     kind: "base" | "edit";
     operator: OperatorUser | null;
     procedure: string | null;
@@ -19,8 +24,19 @@ export type StorageEditRecord = {
     version: readonly (readonly [string, number])[];
 };
 
+const cloneValue = (value: JsonObject | null): JsonObject | null =>
+    value ? (JSON.parse(JSON.stringify(value)) as JsonObject) : null;
+
+const cloneInput = (input: IOStorageEditInput): IOStorageEditInput => ({
+    isTooLarge: input.isTooLarge,
+    isTruncated: input.isTruncated,
+    omittedKeys: [...input.omittedKeys],
+    value: cloneValue(input.value),
+});
+
 const clone = (record: StorageEditRecord): StorageEditRecord => ({
     accepted: record.accepted,
+    input: cloneInput(record.input),
     kind: record.kind,
     operator: record.operator ? { ...record.operator } : null,
     procedure: record.procedure,
@@ -56,6 +72,16 @@ const isVersion = (value: unknown): value is readonly (readonly [string, number]
     );
 };
 
+const readInput = (value: unknown): IOStorageEditInput => {
+    if (value === undefined) return emptyProcedureInputPreview();
+
+    if (!isStorageEditInput(value)) {
+        throw new Error("Stored storage edit has an unexpected shape.");
+    }
+
+    return cloneInput(value);
+};
+
 /** Reads one outbox row. Throws when the stored JSON is not that shape. */
 const read = (data: string): StorageEditRecord => {
     let parsed: unknown;
@@ -72,6 +98,7 @@ const read = (data: string): StorageEditRecord => {
 
     const record = parsed as {
         accepted?: unknown;
+        input?: unknown;
         kind?: unknown;
         operator?: unknown;
         procedure?: unknown;
@@ -101,6 +128,7 @@ const read = (data: string): StorageEditRecord => {
 
     return clone({
         accepted: record.accepted,
+        input: readInput("input" in record ? record.input : undefined),
         kind: record.kind,
         operator: record.operator === null ? null : { ...record.operator },
         procedure: record.procedure,
@@ -117,6 +145,7 @@ const to = <T extends IODefs = IODefs>(change: IOStorageEdit<T>): StorageEditRec
     if (change.kind === "base") {
         return {
             accepted: false,
+            input: emptyProcedureInputPreview(),
             kind: "base",
             operator: null,
             procedure: null,
@@ -130,6 +159,7 @@ const to = <T extends IODefs = IODefs>(change: IOStorageEdit<T>): StorageEditRec
 
     return {
         accepted: false,
+        input: cloneInput(change.input),
         kind: "edit",
         operator: change.operator,
         procedure: change.procedure,
@@ -153,6 +183,7 @@ const from = <T extends IODefs = IODefs>(record: StorageEditRecord): IOStorageEd
     }
 
     return {
+        input: cloneInput(record.input),
         kind: "edit",
         operator: record.operator,
         procedure: record.procedure,

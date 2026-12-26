@@ -87,6 +87,7 @@ describe("PersistenceRedis", () => {
         const cursor = { baseRecorded: true, seq: 1 };
         const row = {
             accepted: false,
+            input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
             kind: "base" as const,
             operator: null,
             procedure: null,
@@ -121,6 +122,7 @@ describe("PersistenceRedis", () => {
         };
         const row = {
             accepted: false,
+            input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
             kind: "edit" as const,
             operator: null,
             procedure: null,
@@ -141,6 +143,41 @@ describe("PersistenceRedis", () => {
             "WRONGTYPE",
         );
         await expect(persistence.acceptStorageEdits(ROOM_ID, [1])).rejects.toThrow("WRONGTYPE");
+    });
+
+    it("reads an old edit row that has no procedure input preview", async () => {
+        const client = {
+            hgetall: () =>
+                Promise.resolve({
+                    "1": JSON.stringify({
+                        accepted: false,
+                        kind: "edit",
+                        operator: null,
+                        procedure: "addMessage",
+                        seq: 1,
+                        stateVector: null,
+                        update: "one",
+                        user: null,
+                        version: [],
+                    }),
+                }),
+        } as unknown as RedisClient;
+        const persistence = open(client);
+
+        await expect(persistence.listStorageEdits(ROOM_ID)).resolves.toEqual([
+            {
+                accepted: false,
+                input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
+                kind: "edit",
+                operator: null,
+                procedure: "addMessage",
+                seq: 1,
+                stateVector: null,
+                update: "one",
+                user: null,
+                version: [],
+            },
+        ]);
     });
 
     it("fails a history read when the stored value is not a cursor", async () => {

@@ -58,7 +58,8 @@ const orderCovered = <T extends IODefs>(
 
                         return left.seq - right.seq;
                     })
-                    .map(({ operator, procedure, update, user, version }) => ({
+                    .map(({ input, operator, procedure, update, user, version }) => ({
+                        input,
                         operator,
                         procedure,
                         update,

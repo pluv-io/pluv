@@ -11,6 +11,7 @@ import type {
     StorageHistoryCursor,
 } from "../types";
 import { containedUpdate, coveredSeq } from "./coveredSeq";
+import { emptyProcedureInputPreview } from "./previewProcedureInput";
 import { SeenUpdates } from "./SeenUpdates";
 
 const emptyCursor = (): StorageHistoryCursor => ({ baseRecorded: false, seq: 0 });
@@ -155,6 +156,7 @@ export class StorageEdits<T extends IODefs = IODefs> {
         ) {
             this._seen.hold(notice);
             edits.push({
+                input: emptyProcedureInputPreview(),
                 operator: null,
                 procedure: null,
                 update: notice,
@@ -237,6 +239,7 @@ export class StorageEdits<T extends IODefs = IODefs> {
     public reserve(
         doc: CrdtDocLike<any, any>,
         input: {
+            input?: IOStorageEditDraft<T>["input"];
             operator: IOStorageEditDraft<T>["operator"];
             procedure: string | null;
             update: string;
@@ -246,7 +249,11 @@ export class StorageEdits<T extends IODefs = IODefs> {
         if (!input.update || this._seen.has(input.update)) return;
 
         this._reservations.add({
-            ...input,
+            input: input.input ?? emptyProcedureInputPreview(),
+            operator: input.operator,
+            procedure: input.procedure,
+            update: input.update,
+            user: input.user,
             version: doc.readUpdateVersion(input.update),
         });
     }
@@ -394,6 +401,6 @@ export class StorageEdits<T extends IODefs = IODefs> {
         this._cursor = next;
         this._seen.remember(records);
 
-        return changes;
+        return records.map((record) => storageEditRecord.from<T>(record));
     }
 }

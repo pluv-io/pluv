@@ -19,6 +19,12 @@ export const storage = y.schema({
 });
 
 export type Edit = {
+    input?: {
+        omittedKeys?: readonly string[];
+        isTooLarge?: boolean;
+        isTruncated?: boolean;
+        value?: Record<string, unknown> | null;
+    };
     kind: "base" | "edit";
     operator?: { id: string } | null;
     procedure?: string | null;

@@ -196,6 +196,7 @@ export type BasePluvIOListeners<T extends IODefs = IODefs> = {
      * Another listener may also subscribe with `server.storageEdits.subscribe`
      * before `createRoom`. Every listener receives the same records, and every
      * listener must return before the room treats the batch as stored.
+     * A server-run storage edit may include a truncated `input` preview.
      * The delivery rules are in `apps/docs/content/docs/architecture/storage-edits.mdx`.
      */
     onStorageEdits: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
@@ -261,6 +262,7 @@ export type IOStorageEditDraft<T extends IODefs = IODefs> = {
     user: InferTreatyUser<T["treaty"]> | null;
     operator: OperatorUser | null;
     procedure: string | null;
+    input: IOStorageEditInput;
 };
 
 /**
@@ -278,8 +280,9 @@ export type IOStorageBase = {
 /**
  * `user` and `operator` come from the session. `$updateStorage` supplies
  * `procedure` from the sender. `_commitLoadedStorage` names the procedure
- * the server ran. A write that was never reserved has all three null.
- * `version` is the end clocks of `update`.
+ * the server ran and may attach a truncated `input` preview. A write that
+ * was never reserved has an empty preview. `version` is the end clocks
+ * of `update`.
  */
 export type IOStorageEditEntry<T extends IODefs = IODefs> = IOStorageEditDraft<T> & {
     kind: "edit";
