@@ -82,7 +82,12 @@ export type { PluvProcedureConfig } from "./PluvProcedure";
 export { PluvRouter } from "./PluvRouter";
 export type { MergedRouter, PluvRouterEventConfig } from "./PluvRouter";
 export { PluvServer } from "./PluvServer";
-export type { CreateRoomOptions, InferIORoom, PluvServerConfig } from "./PluvServer";
+export type {
+    CreateRoomOptions,
+    InferIORoom,
+    PluvServerConfig,
+    StorageEditsSubscribe,
+} from "./PluvServer";
 export {
     deferredResult,
     deferredResultPromise,

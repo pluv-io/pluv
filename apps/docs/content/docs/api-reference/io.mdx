@@ -210,6 +210,24 @@ const ioServer = io.server();
 ioServer.io;
 ```
 
+### storageEdits.subscribe
+
+Subscribe to the same stream as `onStorageEdits`. Call it after the server exists and before `createRoom`. The room starts recording when this subscriber is set, even if the app omitted `onStorageEdits`. Returns a function that removes the subscriber from rooms created later.
+
+```ts
+const ioServer = io.server({ getInitialStorage });
+
+ioServer.storageEdits.subscribe(async ({ room, changes }) => {
+  for (const change of changes) {
+    // store change.seq once
+  }
+});
+
+const room = ioServer.createRoom("my-example-room");
+```
+
+If more than one listener is set, each receives the same records. Every listener must return before the room treats the batch as stored. [Storage edits](/docs/architecture/storage-edits) describes delivery.
+
 ### createRoom
 
 Returns the room. Attach sockets with `manageSessions`.

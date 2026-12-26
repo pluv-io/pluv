@@ -193,6 +193,9 @@ export type BasePluvIOListeners<T extends IODefs = IODefs> = {
      * non-empty document is loaded. Check `kind` before treating an entry as
      * an edit. Returning means those bytes are stored on your side. The same
      * `seq` can arrive again. Do not wait on this room from the callback.
+     * Another listener may also subscribe with `server.storageEdits.subscribe`
+     * before `createRoom`. Every listener receives the same records, and every
+     * listener must return before the room treats the batch as stored.
      * The delivery rules are in `apps/docs/content/docs/architecture/storage-edits.mdx`.
      */
     onStorageEdits: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;

@@ -3,7 +3,7 @@ title: "Storage edits"
 description: "What onStorageEdits receives, when a change is sent again, and when a change can be left out"
 ---
 
-`onStorageEdits` reports the document loaded with the room, then later changes. [Storage edits](/docs/guides/storage/edits) shows how to register the callback.
+`onStorageEdits` reports the document loaded with the room, then later changes. [Storage edits](/docs/guides/storage/edits) shows how to register the callback. You may also subscribe to that same stream with `server.storageEdits.subscribe` before `createRoom`, even when the app omitted the callback.
 
 ## What you receive
 
@@ -18,6 +18,8 @@ An `edit` is a later change. It has the encoded update, the end clocks of that u
 ## Delivery
 
 Returning means those bytes are stored on your side. There is no separate acknowledgment. The room still keeps an edit until its own snapshot contains that change, so the same `seq` and the same bytes can arrive again after a throw or a restart. Store a `seq` once.
+
+When more than one listener is set, each receives the same `base` and `edit` records. A throw in one listener still delivers the batch to the others. The room treats the batch as stored only after every listener returns.
 
 The snapshot is the full document. It does not stand in for a change this listener has not been given. An edit the saved document never contains is sent again on every wake for as long as that room id is kept. Later edits are still sent, and they stay stored, including one the snapshot already contains.
 
