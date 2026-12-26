@@ -105,6 +105,7 @@ export type {
     IOStorageBase,
     IOStorageEdit,
     IOStorageEditEntry,
+    IOStorageEditInput,
     IOStorageEditsEvent,
     StorageHistoryCursor,
     IOStorageSnapshotEvent,

@@ -240,6 +240,18 @@ export type StorageHistoryCursor = {
 };
 
 /**
+ * Truncated JSON preview of server-run procedure args. `value` is `null` when
+ * this write has no preview. `isTooLarge` means nothing fit, or the source
+ * args exceeded 64KB.
+ */
+export type IOStorageEditInput = {
+    isTooLarge: boolean;
+    isTruncated: boolean;
+    omittedKeys: readonly string[];
+    value: JsonObject | null;
+};
+
+/**
  * An admitted edit before its history `seq` is assigned. `version` is the end
  * clocks from `readUpdateVersion`.
  */
