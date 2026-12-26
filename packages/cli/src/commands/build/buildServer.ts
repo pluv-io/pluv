@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import * as esbuild from "esbuild";
+import { workerdEsbuild } from "../../workerdEsbuild";
 
 type BuildServerOptions = {
     cwd: string;
@@ -14,16 +15,11 @@ export const buildServer = async (options: BuildServerOptions): Promise<string> 
 
     await mkdir(dirname(outfile), { recursive: true });
     await esbuild.build({
+        ...workerdEsbuild,
         absWorkingDir: options.cwd,
-        bundle: true,
-        conditions: ["workerd", "worker", "import"],
         entryPoints: [options.entry],
         external: ["cloudflare:workers"],
-        format: "esm",
-        logLevel: "silent",
         outfile,
-        platform: "neutral",
-        target: "esnext",
     });
 
     return outfile;
