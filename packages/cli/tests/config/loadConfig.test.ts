@@ -345,6 +345,21 @@ describe("resolveDevConfig", () => {
         expect(config.env).toEqual({ PLUV_TOKEN: "x" });
     });
 
+    it("omits env keys whose mapped value is undefined", async () => {
+        const cwd = await makeDir();
+        const key = "PLUVIO_TEST_UNSET_DATABASE_URL";
+
+        delete process.env[key];
+        await writeFile(
+            join(cwd, "pluv.config.ts"),
+            `export default { entry: "./pluv.ts", env: { DATABASE_URL: process.env.${key}, KEEP: "yes" } };`,
+        );
+
+        const { config } = await resolveDevConfig(cwd, {});
+
+        expect(config.env).toEqual({ KEEP: "yes" });
+    });
+
     it("rejects a non-string env value", async () => {
         const cwd = await makeDir();
 
@@ -352,6 +367,8 @@ describe("resolveDevConfig", () => {
             join(cwd, "pluv.config.json"),
             JSON.stringify({ entry: "./pluv.ts", env: { DATABASE_URL: 1 } }),
         );
-        await expect(resolveDevConfig(cwd, {})).rejects.toThrow("env values must be strings.");
+        await expect(resolveDevConfig(cwd, {})).rejects.toThrow(
+            "env values must be strings or undefined.",
+        );
     });
 });
