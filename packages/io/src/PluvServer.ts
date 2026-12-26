@@ -8,6 +8,7 @@ import type { IODefs, IOLikeFromDefs, SetKey } from "./IODefs";
 import { IORoom } from "./IORoom";
 import type { PluvIO } from "./PluvIO";
 import { PluvRouter } from "./PluvRouter";
+import { ServerStorageEdits, type StorageEditsSubscribe } from "./ServerStorageEdits";
 import type { CreateTokenParams } from "./authorize";
 import type {
     BasePluvIOListeners,
@@ -18,6 +19,8 @@ import type {
     PluvIOSecret,
 } from "./types";
 import { __PLUV_VERSION } from "./version";
+
+export type { StorageEditsSubscribe } from "./ServerStorageEdits";
 
 export type InferIORoom<TServer extends PluvServer<any>> =
     TServer extends PluvServer<infer IDefs extends IODefs> ? IORoom<IDefs> : never;
@@ -55,7 +58,14 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
     private readonly _config: NonNilProps<PluvServerConfig<T>>;
     private readonly _listeners: BasePluvIOListeners<T>;
     private readonly _onGetOperator: OnGetOperator<InferTreatyUser<T["treaty"]>> | null;
-    private readonly _onStorageEdits: BasePluvIOListeners<T>["onStorageEdits"] | null;
+    private readonly _storageEdits: ServerStorageEdits<T>;
+
+    /**
+     * Subscribe to `onStorageEdits`. Attach before `createRoom`.
+     */
+    public get storageEdits(): StorageEditsSubscribe<T> {
+        return this._storageEdits;
+    }
 
     /**
      * @description The `createIO()` instance this server was built from.
@@ -131,7 +141,7 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
         } = options as Partial<BasePluvIOListeners<T>>;
 
         this._onGetOperator = onGetOperator ?? null;
-        this._onStorageEdits = onStorageEdits ?? null;
+        this._storageEdits = new ServerStorageEdits({ onStorageEdits });
         this._listeners = {
             onRoomDestroyed: (event) => onRoomDestroyed?.(event),
             onRoomMessage: (event) => onRoomMessage?.(event),
@@ -155,6 +165,8 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
 
         if (!/^[a-z0-9](?:[a-z0-9-_]*[a-z0-9])?$/i.test(room))
             throw new Error("Unsupported room name");
+
+        this._storageEdits.lock();
 
         const roomContext = platformRoomContext as InferRoomContextType<T["platform"]>;
         const listeners = this._listeners;
@@ -184,10 +196,7 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
             onStorageSnapshot(event) {
                 return listeners.onStorageSnapshot(event);
             },
-            // Absent when nobody subscribed, so the room does not queue edits.
-            onStorageEdits: this._onStorageEdits
-                ? (event) => listeners.onStorageEdits(event)
-                : undefined,
+            onStorageEdits: this._storageEdits.roomListener(),
             async onMessage(event) {
                 await Promise.resolve(listeners.onRoomMessage(event));
             },

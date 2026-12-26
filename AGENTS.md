@@ -104,7 +104,7 @@ Also update `tests/unit/src/__utils__/TestPersistence.ts` and the adapter unit t
 
 ### Storage edit listener
 
-The practical guide is `apps/docs/content/docs/guides/storage/edits.mdx`. The user-facing delivery rules are `apps/docs/content/docs/architecture/storage-edits.mdx`. The failure windows are in [`packages/io/ARCHITECTURE.md`](packages/io/ARCHITECTURE.md). The listener type is `onStorageEdits` in `packages/io/src/types.ts`. The room tests are `tests/unit/src/IORoom.storageEdits.test.ts`, `tests/unit/src/IORoom.storageEdits.delivery.test.ts`, and `tests/unit/src/IORoom.storageEdits.loro.test.ts`.
+The practical guide is `apps/docs/content/docs/guides/storage/edits.mdx`. The user-facing delivery rules are `apps/docs/content/docs/architecture/storage-edits.mdx`. The failure windows are in [`packages/io/ARCHITECTURE.md`](packages/io/ARCHITECTURE.md). The listener type is `onStorageEdits` in `packages/io/src/types.ts`. The app sets it on `io.server()`. Another listener may also call `storageEdits.subscribe` before `createRoom`. That subscriber list lives in `packages/io/src/ServerStorageEdits.ts`. The room tests are `tests/unit/src/IORoom.storageEdits.test.ts`, `tests/unit/src/IORoom.storageEdits.delivery.test.ts`, `tests/unit/src/IORoom.storageEdits.subscribe.test.ts`, and `tests/unit/src/IORoom.storageEdits.loro.test.ts`.
 
 ### CRDT schema
 
