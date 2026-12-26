@@ -20,7 +20,7 @@ export const ZodPluvConfigFile = z
         project: z.string().min(1).optional(),
         /**
          * Copied onto the room's `process.env`.
-         * Map values from `process.env` after `.env` is loaded.
+         * Map values from `process.env` after `.env` is loaded. Values may be strings or undefined.
          */
         env: ZodEnv.optional(),
         /**
@@ -36,12 +36,12 @@ export const ZodPluvConfigFile = z
     })
     .strict();
 
-type PluvConfigFileOutput = z.infer<typeof ZodPluvConfigFile>;
+type PluvConfigFileInput = z.input<typeof ZodPluvConfigFile>;
 
-export interface PluvConfigFile extends PluvConfigFileOutput {
+export interface PluvConfigFile extends PluvConfigFileInput {
     /**
      * @internal
      * Local service URLs for login and deploy. An environment variable still wins.
      */
-    "~"?: NonNullable<PluvConfigFileOutput["~"]>;
+    "~"?: NonNullable<PluvConfigFileInput["~"]>;
 }

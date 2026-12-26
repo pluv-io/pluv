@@ -46,6 +46,6 @@ export default defineConfig({
 });
 ```
 
-`process.env.DATABASE_URL` is read when the config file loads, after the env files above. The room then receives only the keys you list. `pluv dev` replaces `process.env` with that map before your server module runs.
+`process.env.DATABASE_URL` is read when the config file loads, after the env files above. A mapped value may be a string or `undefined`. Unset keys are left off the room. The room then receives only the keys you list. `pluv dev` replaces `process.env` with that map before your server module runs.
 
 Issue room tokens from your own app, and point the client `authEndpoint` at that route. `pluv build` does not copy `process.env` into the bundle. After deploy, the hosted platform does the same replacement. String values from the room environment are on `process.env` before the server module evaluates. Other values are left out.
