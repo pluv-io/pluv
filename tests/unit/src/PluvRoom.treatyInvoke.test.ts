@@ -61,11 +61,11 @@ describe("PluvRoom treaty invoke", () => {
             initialStorage: { messages: [] },
         });
 
-        await expect(room.presence.select({ id: "item" })).rejects.toThrow(
+        await expect(room.treaty.presence.select({ id: "item" })).rejects.toThrow(
             /local user is available/,
         );
         await expect(
-            (room.presence as (name: string, data: unknown) => Promise<void>)("missing", {
+            (room.treaty.presence as (name: string, data: unknown) => Promise<void>)("missing", {
                 id: null,
             }),
         ).rejects.toThrow('Unknown presence procedure "missing"');
@@ -82,8 +82,10 @@ describe("PluvRoom treaty invoke", () => {
             initialStorage: { messages: [] },
         });
 
-        expect(() => room.storage.addMessage({ text: "hello" })).toThrow(/storage is loaded/);
-        expect(room.getStorage("messages")).toBeNull();
+        expect(() => room.treaty.storage.addMessage({ text: "hello" })).toThrow(
+            /storage is loaded/,
+        );
+        expect(room.storage.messages.getRawField()).toBeNull();
     });
 
     it("throws when storage is invoked after register and before storage sync", () => {
@@ -113,8 +115,10 @@ describe("PluvRoom treaty invoke", () => {
             presence: { selectionId: null },
         });
 
-        expect(room.getStorage("messages")).toBeNull();
-        expect(() => room.storage.addMessage({ text: "hello" })).toThrow(/storage is loaded/);
+        expect(room.storage.messages.getRawField()).toBeNull();
+        expect(() => room.treaty.storage.addMessage({ text: "hello" })).toThrow(
+            /storage is loaded/,
+        );
         expect(room.getDoc().toJson().messages).not.toEqual(["hello"]);
     });
 
@@ -144,7 +148,7 @@ describe("PluvRoom treaty invoke", () => {
             presence: { selectionId: null },
         });
 
-        expect(() => room.storage.addMessage({ text: "hello" })).toThrow(/connection id/);
+        expect(() => room.treaty.storage.addMessage({ text: "hello" })).toThrow(/connection id/);
     });
 
     it("waits for an async presence resolver before applying the patch", async () => {
@@ -177,7 +181,7 @@ describe("PluvRoom treaty invoke", () => {
             presence: { selectionId: null },
         });
 
-        const pending = room.presence.select({ id: "item-1" });
+        const pending = room.treaty.presence.select({ id: "item-1" });
 
         await tick();
 
@@ -222,8 +226,8 @@ describe("PluvRoom treaty invoke", () => {
             presence: { selectionId: null },
         });
 
-        const first = room.presence.select({ id: "old" });
-        const second = room.presence.select({ id: "new" });
+        const first = room.treaty.presence.select({ id: "old" });
+        const second = room.treaty.presence.select({ id: "new" });
 
         await tick();
         secondGate.resolve();
@@ -294,7 +298,7 @@ describe("PluvRoom treaty invoke", () => {
         room.getDoc().rebuildStorage();
         internal._observeCrdt();
 
-        room.storage.addPrepared({ text: "hello" });
+        room.treaty.storage.addPrepared({ text: "hello" });
 
         await tick();
 
@@ -371,8 +375,8 @@ describe("PluvRoom treaty invoke", () => {
         room.getDoc().rebuildStorage();
         internal._observeCrdt();
 
-        room.storage.addPrepared({ text: "first" });
-        room.storage.addPrepared({ text: "second" });
+        room.treaty.storage.addPrepared({ text: "first" });
+        room.treaty.storage.addPrepared({ text: "second" });
         secondGate.resolve();
         await tick();
 
@@ -449,7 +453,7 @@ describe("PluvRoom treaty invoke", () => {
         room.getDoc().rebuildStorage();
         internal._observeCrdt();
 
-        room.storage.addPrepared({ text: "hello" });
+        room.treaty.storage.addPrepared({ text: "hello" });
         await tick();
         await room.disconnect();
 
@@ -518,7 +522,7 @@ describe("PluvRoom treaty invoke", () => {
         room.getDoc().rebuildStorage();
         internal._observeCrdt();
 
-        room.storage.addPrepared({ text: "hello" });
+        room.treaty.storage.addPrepared({ text: "hello" });
         await tick();
         await room.updateMyPresence({ selectionId: "item-9" });
 
@@ -550,7 +554,7 @@ describe("MockedRoom treaty invoke", () => {
         const room = createRoom();
 
         seedMyself(room);
-        await room.presence.select({ id: "item-1" });
+        await room.treaty.presence.select({ id: "item-1" });
 
         expect(room.getMyPresence()).toEqual({ selectionId: "item-1" });
     });
@@ -560,7 +564,7 @@ describe("MockedRoom treaty invoke", () => {
 
         seedMyself(room);
 
-        await expect(room.presence.select({ id: 1 as never })).rejects.toThrow();
+        await expect(room.treaty.presence.select({ id: 1 as never })).rejects.toThrow();
     });
 
     it("mutates storage inside transact unless opted out", () => {
@@ -570,7 +574,7 @@ describe("MockedRoom treaty invoke", () => {
 
         const transact = vi.spyOn(room, "transact");
 
-        room.storage.addMessage({ text: "hello" });
+        room.treaty.storage.addMessage({ text: "hello" });
 
         expect(transact).toHaveBeenCalled();
         expect(room.getDoc().toJson().messages).toEqual(["hello"]);
@@ -578,7 +582,7 @@ describe("MockedRoom treaty invoke", () => {
 
         transact.mockClear();
         room.undo();
-        room.storage.rawPush({ text: "raw" });
+        room.treaty.storage.rawPush({ text: "raw" });
 
         expect(transact).not.toHaveBeenCalled();
         expect(room.getDoc().toJson().messages).toEqual(["raw"]);
@@ -617,7 +621,7 @@ describe("MockedRoom treaty invoke", () => {
 
         const loaded = vi.spyOn(room, "getStorageLoaded").mockReturnValue(true);
 
-        room.storage.addPrepared({ text: "hello" });
+        room.treaty.storage.addPrepared({ text: "hello" });
         await tick();
         loaded.mockReturnValue(false);
         gate.resolve();
@@ -664,8 +668,8 @@ describe("MockedRoom treaty invoke", () => {
             room as unknown as { _state: { connection: { id: string | null } } }
         )._state.connection.id = "mocked";
 
-        room.storage.addPrepared({ text: "first" });
-        room.storage.addPrepared({ text: "second" });
+        room.treaty.storage.addPrepared({ text: "first" });
+        room.treaty.storage.addPrepared({ text: "second" });
         secondGate.resolve();
         await tick();
 
@@ -712,7 +716,7 @@ describe("MockedRoom treaty invoke", () => {
         room.getDoc().rebuildStorage();
         seedMyself(room as unknown as MockedRoom<TestDefs>);
 
-        room.storage.addPrepared({ text: "hello" });
+        room.treaty.storage.addPrepared({ text: "hello" });
         await tick();
         room.updateMyPresence({ selectionId: "item-9" });
 
@@ -730,7 +734,9 @@ describe("MockedRoom treaty invoke", () => {
         seedMyself(room);
 
         expect(() =>
-            (room.storage as (name: string, data: unknown) => void)("missing", { text: "x" }),
+            (room.treaty.storage as (name: string, data: unknown) => void)("missing", {
+                text: "x",
+            }),
         ).toThrow('Unknown storage procedure "missing"');
     });
 
@@ -785,7 +791,7 @@ describe("MockedRoom treaty invoke", () => {
             users: [{ data: { id: "ada" } }],
         });
 
-        await room.presence.select({ id: "item" });
+        await room.treaty.presence.select({ id: "item" });
 
         expect(room.getMyPresence()).toEqual({ selectionId: "item" });
     });
@@ -809,7 +815,7 @@ describe("MockedRoom treaty invoke", () => {
             storage: asyncTreaty.storage,
             treaty: asyncTreaty,
         });
-        const pending = room.presence.select({ id: "item-1" });
+        const pending = room.treaty.presence.select({ id: "item-1" });
 
         await tick();
 
@@ -843,8 +849,8 @@ describe("MockedRoom treaty invoke", () => {
             storage: asyncTreaty.storage,
             treaty: asyncTreaty,
         });
-        const first = room.presence.select({ id: "old" });
-        const second = room.presence.select({ id: "new" });
+        const first = room.treaty.presence.select({ id: "old" });
+        const second = room.treaty.presence.select({ id: "new" });
 
         await tick();
         secondGate.resolve();
@@ -875,7 +881,9 @@ describe("MockedRoom treaty invoke", () => {
             treaty: asyncTreaty,
         });
 
-        await expect(room.presence.select({ id: "item-1" })).rejects.toThrow("presence failed");
+        await expect(room.treaty.presence.select({ id: "item-1" })).rejects.toThrow(
+            "presence failed",
+        );
         expect(room.getMyPresence()).toEqual({ selectionId: null });
     });
 

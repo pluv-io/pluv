@@ -53,8 +53,8 @@ export const {
     useOthers,
     useRedo,
     useRoom,
-    useStorage,
-    useStorageField,
+    storage,
+    useTreaty,
     useTransact,
     useUndo,
 } = bundle;

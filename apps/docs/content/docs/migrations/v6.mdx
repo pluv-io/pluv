@@ -181,29 +181,48 @@ Missing seed keys become empty containers. Extra keys throw. Xml/tree types are 
 
 `getInitialStorage` is required when `treaty.storage` is a real CRDT. Do not pass `storage` or `crdt` to `createIO().config()` or `io.server`.
 
-## Named presence/storage calls and `useStorageField`
+## Named presence/storage calls and storage reads
 
 Invoke procedures on the client room:
 
 ```ts
-room.presence.select({ id: "item-1" });
-room.storage.addMessage({ text: "hello" });
+room.treaty.presence.select({ id: "item-1" });
+room.treaty.storage.addMessage({ text: "hello" });
 ```
 
-React: `usePresence()` / `useStorage()` return those proxies. `useStorage(key)` is now `useStorageField(key)`:
+JSON snapshots, native shared types, and storage listeners live on `room.storage`. `getStorage`, `getStorageJson`, and `subscribe.storage` are removed:
 
 ```ts
-const [messages, sharedType] = useStorageField("messages");
-const storage = useStorage();
+// Before
+const snapshot = room.getStorageJson();
+const messages = room.getStorageJson("messages");
+const sharedType = room.getStorage("messages");
+room.subscribe.storage.messages((messages) => {});
+room.subscribe.storage((storage) => {});
 
-storage.addMessage({ text: "hello" });
+// After
+const snapshot = room.storage.getData();
+const messages = room.storage.messages.getData();
+const sharedType = room.storage.messages.getRawField();
+room.storage.messages.subscribe((messages) => {});
+room.storage.subscribe((storage) => {});
+```
+
+React: `useTreaty()` returns the procedure proxies. Read storage through the `storage` namespace. `useStorage(key)` is now `storage.messages.useData()`:
+
+```ts
+const messages = storage.messages.useData();
+const sharedType = storage.messages.useRawField();
+const t = useTreaty();
+
+t.storage.addMessage({ text: "hello" });
 ```
 
 Storage procedures wrap `room.transact` unless `.resolve(fn, { transact: false })`. Do not destructure the proxies.
 
 ## Native shared types
 
-`CrdtType`, `YjsType`, `LoroType`, and `InferCrdtJson` are removed. `useStorageField` and `getStorage` return the shared type itself, not a wrapper with a `.value` property. Runtime Yjs and Loro values stay native. Current Yjs schema inference uses `YjsSchemaArray`, `YjsSchemaMap`, and `YjsSchemaText`, which remain assignable to `Y.Array` / `Y.Map` / `Y.Text`. Current Loro schema inference uses `LoroSchemaList`, `LoroSchemaMap`, `LoroSchemaMovableList`, `LoroSchemaText`, and `LoroSchemaTree`, which remain assignable to the native Loro containers.
+`CrdtType`, `YjsType`, `LoroType`, and `InferCrdtJson` are removed. `useRawField` and `getRawField` return the shared type itself, not a wrapper with a `.value` property. Runtime Yjs and Loro values stay native. Current Yjs schema inference uses `YjsSchemaArray`, `YjsSchemaMap`, and `YjsSchemaText`, which remain assignable to `Y.Array` / `Y.Map` / `Y.Text`. Current Loro schema inference uses `LoroSchemaList`, `LoroSchemaMap`, `LoroSchemaMovableList`, `LoroSchemaText`, and `LoroSchemaTree`, which remain assignable to the native Loro containers.
 
 ```ts
 // Before
@@ -211,7 +230,7 @@ const messages: yjs.YjsType<YArray<string>, string[]> | null = room.getStorage("
 messages?.value.push(["world"]);
 
 // After
-const messages = room.getStorage("messages");
+const messages = room.storage.messages.getRawField();
 messages?.push(["world"]);
 ```
 

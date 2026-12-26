@@ -298,34 +298,37 @@ const client = createClient<typeof ioServer>().config({
 
 const room = client.createRoom("schema-room");
 
-expectTypeOf(room.getStorage("groceries")).toEqualTypeOf<LoroSchemaList<string, string> | null>();
-expectTypeOf(room.getStorage("messages")).toEqualTypeOf<LoroSchemaList<
-    MessageMap,
-    { message: string; name: string }
-> | null>();
-expectTypeOf(room.getStorage("chats")).toEqualTypeOf<LoroSchemaMap<
-    Record<string, LoroSchemaText>,
-    Record<string, string>
-> | null>();
-expectTypeOf(room.getStorage("title")).toEqualTypeOf<LoroSchemaText | null>();
-expectTypeOf(room.getStorage("todos")).toEqualTypeOf<LoroSchemaMovableList<
+expectTypeOf(room.storage.groceries.getRawField()).toEqualTypeOf<LoroSchemaList<
     string,
     string
 > | null>();
-expectTypeOf(room.getStorage("score")).toEqualTypeOf<LoroCounter | null>();
-expectTypeOf(room.getStorage("tree")).toEqualTypeOf<LoroSchemaTree | null>();
-expectTypeOf(room.getStorageJson()).toEqualTypeOf<StorageJson | null>();
-expectTypeOf(room.getStorageJson("messages")).toEqualTypeOf<
+expectTypeOf(room.storage.messages.getRawField()).toEqualTypeOf<LoroSchemaList<
+    MessageMap,
+    { message: string; name: string }
+> | null>();
+expectTypeOf(room.storage.chats.getRawField()).toEqualTypeOf<LoroSchemaMap<
+    Record<string, LoroSchemaText>,
+    Record<string, string>
+> | null>();
+expectTypeOf(room.storage.title.getRawField()).toEqualTypeOf<LoroSchemaText | null>();
+expectTypeOf(room.storage.todos.getRawField()).toEqualTypeOf<LoroSchemaMovableList<
+    string,
+    string
+> | null>();
+expectTypeOf(room.storage.score.getRawField()).toEqualTypeOf<LoroCounter | null>();
+expectTypeOf(room.storage.tree.getRawField()).toEqualTypeOf<LoroSchemaTree | null>();
+expectTypeOf(room.storage.getData()).toEqualTypeOf<StorageJson | null>();
+expectTypeOf(room.storage.messages.getData()).toEqualTypeOf<
     { message: string; name: string }[] | null
 >();
 expectTypeOf<StorageJson["messages"]>().toEqualTypeOf<{ message: string; name: string }[]>();
 expectTypeOf<StorageJson["chats"]>().toEqualTypeOf<Record<string, string>>();
 
-const groceries = room.getStorage("groceries");
+const groceries = room.storage.groceries.getRawField();
 if (groceries) {
     groceries satisfies LoroList<string>;
     groceries.push("milk");
-    // @ts-expect-error getStorage lists reject numbers
+    // @ts-expect-error getRawField lists reject numbers
     groceries.push(1);
 }
 
@@ -342,36 +345,42 @@ room.transact((docStorage) => {
 
 expectTypeOf(room.getDoc().get()).toEqualTypeOf<Storage>();
 
-const { useStorageField } = createBundle(client);
+const { storage: storageHooks } = createBundle(client);
 
-const groceriesField = useStorageField("groceries");
-const messagesField = useStorageField("messages");
-const chatsField = useStorageField("chats");
-const titleField = useStorageField("title");
-const todosField = useStorageField("todos");
+expectTypeOf(storageHooks.useData()).toEqualTypeOf<StorageJson | null>();
+expectTypeOf(storageHooks.groceries.useData()).toEqualTypeOf<string[] | null>();
+expectTypeOf(storageHooks.messages.useData()).toEqualTypeOf<
+    { message: string; name: string }[] | null
+>();
 
-expectTypeOf(groceriesField[1]).toEqualTypeOf<LoroSchemaList<string, string> | null>();
-expectTypeOf(messagesField[1]).toEqualTypeOf<LoroSchemaList<
+const groceriesField = storageHooks.groceries.useRawField();
+const messagesField = storageHooks.messages.useRawField();
+const chatsField = storageHooks.chats.useRawField();
+const titleField = storageHooks.title.useRawField();
+const todosField = storageHooks.todos.useRawField();
+
+expectTypeOf(groceriesField).toEqualTypeOf<LoroSchemaList<string, string> | null>();
+expectTypeOf(messagesField).toEqualTypeOf<LoroSchemaList<
     MessageMap,
     { message: string; name: string }
 > | null>();
-expectTypeOf(chatsField[1]).toEqualTypeOf<LoroSchemaMap<
+expectTypeOf(chatsField).toEqualTypeOf<LoroSchemaMap<
     Record<string, LoroSchemaText>,
     Record<string, string>
 > | null>();
-expectTypeOf(titleField[1]).toEqualTypeOf<LoroSchemaText | null>();
-expectTypeOf(todosField[1]).toEqualTypeOf<LoroSchemaMovableList<string, string> | null>();
+expectTypeOf(titleField).toEqualTypeOf<LoroSchemaText | null>();
+expectTypeOf(todosField).toEqualTypeOf<LoroSchemaMovableList<string, string> | null>();
 
-if (groceriesField[1]) {
-    groceriesField[1] satisfies LoroList<string>;
-    groceriesField[1].push("bread");
-    // @ts-expect-error useStorageField lists reject numbers
-    groceriesField[1].push(1);
+if (groceriesField) {
+    groceriesField satisfies LoroList<string>;
+    groceriesField.push("bread");
+    // @ts-expect-error useRawField lists reject numbers
+    groceriesField.push(1);
 }
 
-if (messagesField[1]) {
-    messagesField[1].get(0) satisfies LoroMap<{ message: string; name: string }>;
-    messagesField[1].get(0).set("message", "updated");
+if (messagesField) {
+    messagesField.get(0) satisfies LoroMap<{ message: string; name: string }>;
+    messagesField.get(0).set("message", "updated");
     // @ts-expect-error nested field maps reject numbers
     messagesField[1].get(0).set("message", 1);
     // @ts-expect-error nested field maps reject unknown keys

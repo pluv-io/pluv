@@ -3,12 +3,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useMyPresence, useOthers, usePresence, useStorage, useStorageField } from "@/pluv";
+import { storage, useMyPresence, useOthers, useTreaty } from "@/pluv";
 
 const PresenceCard = ({ name }: { name: string }) => {
     const [myPresence] = useMyPresence();
     const others = useOthers();
-    const presence = usePresence();
+    const t = useTreaty();
 
     return (
         <Card>
@@ -24,7 +24,7 @@ const PresenceCard = ({ name }: { name: string }) => {
                 </div>
                 <Button
                     onClick={() => {
-                        void presence.increment({});
+                        void t.presence.increment({});
                     }}
                     type="button"
                 >
@@ -44,8 +44,8 @@ const PresenceCard = ({ name }: { name: string }) => {
 
 const StorageCard = ({ name }: { name: string }) => {
     const [draft, setDraft] = useState("");
-    const [messages] = useStorageField("messages");
-    const storage = useStorage();
+    const messages = storage.messages.useData();
+    const t = useTreaty();
 
     return (
         <Card>
@@ -61,7 +61,7 @@ const StorageCard = ({ name }: { name: string }) => {
 
                         if (!message) return;
 
-                        storage.addMessage({ message, name });
+                        t.storage.addMessage({ message, name });
                         setDraft("");
                     }}
                 >

@@ -19,13 +19,12 @@ import type {
     Id,
     ParticipantKindOptions,
     ParticipantKindsOptions,
-    PresenceProcedureProxy,
     PublicEventKey,
     RoomError,
     RoomLike,
     RoomStats,
-    StorageProcedureProxy,
     StorageState,
+    TreatyApi,
     UpdateMyPresenceAction,
 } from "@pluv/types";
 import fastDeepEqual from "fast-deep-equal";
@@ -54,8 +53,8 @@ import type {
     MockedRoomProviderProps,
     PluvProviderProps,
     PluvRoomProviderProps,
+    StorageBundle,
     SubscriptionHookOptions,
-    UseStorageResult,
 } from "./types";
 
 export type CreateBundleOptions<TSuspense extends boolean = false> = {
@@ -274,19 +273,17 @@ export const createBundle = <TDefs extends ClientDefs, const TSuspense extends b
         return room.broadcast;
     };
 
-    const usePresence = (): PresenceProcedureProxy<
-        TDefs["treaty"]["_defs"]["procedures"]["presence"]
-    > => {
+    const useTreaty = (): TreatyApi<TDefs["treaty"]> => {
         const room = useRoom();
 
-        return room.presence;
+        return room.treaty;
     };
 
     const useCanRedo = (): boolean => {
         const room = useRoom();
 
         const subscribe = useCallback(
-            (onStoreChange: () => void) => room.subscribe.storage(onStoreChange),
+            (onStoreChange: () => void) => room.storage.subscribe(onStoreChange),
             [room],
         );
 
@@ -308,7 +305,7 @@ export const createBundle = <TDefs extends ClientDefs, const TSuspense extends b
         const room = useRoom();
 
         const subscribe = useCallback(
-            (onStoreChange: () => void) => room.subscribe.storage(onStoreChange),
+            (onStoreChange: () => void) => room.storage.subscribe(onStoreChange),
             [room],
         );
 
@@ -586,24 +583,12 @@ export const createBundle = <TDefs extends ClientDefs, const TSuspense extends b
         );
     };
 
-    const useStorage = (): StorageProcedureProxy<
-        TDefs["treaty"]["_defs"]["procedures"]["storage"]
-    > => {
-        const room = useRoom();
-
-        throwIfStoragePending(room);
-
-        return room.storage;
-    };
-
-    const useStorageField = <
-        TKey extends keyof InferJson<TDefs["storage"]>,
-        TData extends unknown = InferJson<TDefs["storage"]>[TKey],
-    >(
-        key: TKey,
-        selector = identity as (data: InferJson<TDefs["storage"]>[TKey]) => TData,
-        hookOptions?: SubscriptionHookOptions<TData | null>,
-    ): UseStorageResult<TData, InferStorage<TDefs["storage"]>[TKey]> => {
+    const useStorageData = <TData, TSelected = TData>(
+        subscribe: (onStoreChange: () => void) => () => void,
+        getSnapshot: () => TData | null,
+        selector: (data: TData) => TSelected = identity as (data: TData) => TSelected,
+        hookOptions?: SubscriptionHookOptions<TSelected | null>,
+    ): TSelected | null => {
         const room = useRoom();
         const rerender = useRerender();
 
@@ -615,10 +600,10 @@ export const createBundle = <TDefs extends ClientDefs, const TSuspense extends b
                     rerender();
                 }),
                 // `storageLoaded` never fires on teardown, so watch the storage state too.
-                room.subscribe.connection(({ storage }) => {
-                    if (storage.state === storageState) return;
+                room.subscribe.connection(({ storage: storageInfo }) => {
+                    if (storageInfo.state === storageState) return;
 
-                    storageState = storage.state;
+                    storageState = storageInfo.state;
 
                     rerender();
                 }),
@@ -631,17 +616,8 @@ export const createBundle = <TDefs extends ClientDefs, const TSuspense extends b
             };
         }, [rerender, room]);
 
-        const subscribe = useCallback(
-            (onStoreChange: () => void) => room.subscribe.storage(key, onStoreChange),
-            [key, room],
-        );
-
-        const getSnapshot = useCallback((): InferJson<TDefs["storage"]>[TKey] | null => {
-            return room.getStorageJson(key);
-        }, [key, room]);
-
         const _selector = useCallback(
-            (snapshot: InferJson<TDefs["storage"]>[TKey] | null) => {
+            (snapshot: TData | null) => {
                 return snapshot === null ? null : selector(snapshot);
             },
             [selector],
@@ -655,20 +631,115 @@ export const createBundle = <TDefs extends ClientDefs, const TSuspense extends b
             hookOptions?.isEqual ?? fastDeepEqual,
         );
 
-        const sharedType = room.getStorage(key) ?? null;
+        throwIfStoragePending(room);
+
+        if (data === null && options.suspense) {
+            throw new Error("Storage is loaded but the requested data is missing");
+        }
+
+        return data;
+    };
+
+    const useRawStorageField = <TKey extends keyof InferStorage<TDefs["storage"]>>(
+        key: TKey,
+    ): InferStorage<TDefs["storage"]>[TKey] | null => {
+        const room = useRoom();
+
+        const subscribe = useCallback(
+            (onStoreChange: () => void) => {
+                const unsubscribes = [
+                    room.storage[key].subscribe(() => {
+                        onStoreChange();
+                    }),
+                    room.subscribe.storageLoaded(onStoreChange),
+                    room.subscribe.connection(onStoreChange),
+                ];
+
+                return () => {
+                    unsubscribes.forEach((unsubscribe) => {
+                        unsubscribe();
+                    });
+                };
+            },
+            [key, room],
+        );
+
+        const getSnapshot = useCallback((): InferStorage<TDefs["storage"]>[TKey] | null => {
+            return room.storage[key].getRawField();
+        }, [key, room]);
+
+        const sharedType = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
         throwIfStoragePending(room);
 
-        if (data === null || sharedType === null) {
-            if (options.suspense) {
-                throw new Error("Storage is loaded but the requested field is missing");
-            }
-
-            return [null, null];
+        if (sharedType === null && options.suspense) {
+            throw new Error("Storage is loaded but the requested field is missing");
         }
 
-        return [data, sharedType];
+        return sharedType;
     };
+
+    const storage = new Proxy(
+        {
+            useData: <TSelected = InferJson<TDefs["storage"]>,>(
+                selector: (data: InferJson<TDefs["storage"]>) => TSelected = identity as (
+                    data: InferJson<TDefs["storage"]>,
+                ) => TSelected,
+                hookOptions?: SubscriptionHookOptions<TSelected | null>,
+            ) => {
+                const room = useRoom();
+
+                const subscribe = useCallback(
+                    (onStoreChange: () => void) => room.storage.subscribe(onStoreChange),
+                    [room],
+                );
+
+                const getSnapshot = useCallback((): InferJson<TDefs["storage"]> | null => {
+                    return room.storage.getData();
+                }, [room]);
+
+                return useStorageData(subscribe, getSnapshot, selector, hookOptions);
+            },
+        },
+        {
+            get(target, prop, receiver) {
+                if (typeof prop !== "string" || prop in target) {
+                    return Reflect.get(target, prop, receiver);
+                }
+
+                const key = prop as keyof InferJson<TDefs["storage"]> &
+                    keyof InferStorage<TDefs["storage"]>;
+
+                return {
+                    useData: <TSelected = InferJson<TDefs["storage"]>[typeof key],>(
+                        selector: (
+                            data: InferJson<TDefs["storage"]>[typeof key],
+                        ) => TSelected = identity as (
+                            data: InferJson<TDefs["storage"]>[typeof key],
+                        ) => TSelected,
+                        hookOptions?: SubscriptionHookOptions<TSelected | null>,
+                    ) => {
+                        const room = useRoom();
+
+                        const subscribe = useCallback(
+                            (onStoreChange: () => void) =>
+                                room.storage[key].subscribe(onStoreChange),
+                            [room],
+                        );
+
+                        const getSnapshot = useCallback(():
+                            | InferJson<TDefs["storage"]>[typeof key]
+                            | null => {
+                            return room.storage[key].getData();
+                        }, [room]);
+
+                        return useStorageData(subscribe, getSnapshot, selector, hookOptions);
+                    },
+                    useRawField: () => useRawStorageField(key),
+                };
+            },
+        },
+    ) as StorageBundle<InferJson<TDefs["storage"]>, InferStorage<TDefs["storage"]>, TSuspense>;
 
     const useTransact = () => {
         const room = useRoom();
@@ -694,6 +765,7 @@ export const createBundle = <TDefs extends ClientDefs, const TSuspense extends b
 
         // proxies
         event,
+        storage,
 
         // hooks
         useBroadcast,
@@ -707,13 +779,11 @@ export const createBundle = <TDefs extends ClientDefs, const TSuspense extends b
         useMyself,
         useOther,
         useOthers,
-        usePresence,
         useRedo,
         useRoom,
         useRoomError,
         useRoomStats,
-        useStorage,
-        useStorageField,
+        useTreaty,
         useTransact,
         useUndo,
     } as CreateBundle<TRoom, TSuspense>;

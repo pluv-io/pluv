@@ -23,7 +23,7 @@ Longer maps:
 | `@pluv/crdt-yjs`, `@pluv/crdt-loro`                  | Doc factories and hydrate for one library                                                                                 |
 | `@pluv/persistence-redis`                            | `AbstractPersistence` on Redis, for Node                                                                                  |
 | `@pluv/persistence-cloudflare-transactional-storage` | `AbstractPersistence` on Durable Object storage                                                                           |
-| `@pluv/react`                                        | `createBundle` over `@pluv/client`. Hooks stay thin                                                                       |
+| `@pluv/react`                                        | `createBundle` over `@pluv/client`. Hooks stay thin. Reads live on `storage`, procedures on `useTreaty`                   |
 | `@pluv/addon-indexeddb`                              | Optional client `StorageStore` that keeps local updates across reloads                                                    |
 | `pluv` (`packages/cli`)                              | User commands (`dev`, `build`, `deploy`, login, env) and, separately, the room supervisor in `packages/cli/src/room`      |
 
@@ -77,7 +77,7 @@ The event list and the hosted delivery rules are in [`packages/io/ARCHITECTURE.m
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Contract, input parsing      | `packages/treaty`                                                                                                                                   |
 | Apply and commit on the room | `packages/io/src/IORoom.ts` (`_applyStorageProcedure`, `_commitLoadedStorage`)                                                                      |
-| Client invoke                | `packages/client/src/createNamedProcedureProxy.ts`, `PluvRoom` server-procedure helpers                                                             |
+| Client invoke                | `packages/client/src/createNamedProcedureProxy.ts`, `PluvRoom.treaty`, `PluvRoom` server-procedure helpers                                          |
 | Hosted                       | `packages/platform/src/RoomFacet.ts`. The supervisor must pass the payload to `room["~"]`, because `SessionRoom.treaty` on the supervisor is a stub |
 | Call timing                  | `apps/docs/content/docs/architecture/treaty-procedures.mdx`                                                                                         |
 

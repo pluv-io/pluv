@@ -21,7 +21,7 @@ await presence.select({ id: "item-1" });
 
 Returns the storage procedure proxy for one live connection.
 
-Pass `{ senderId }` with that connection's id. The returned object has the treaty's storage procedures. Each call returns a promise. Client `room.storage` calls return `void`. These host calls do not. Do not destructure the proxy.
+Pass `{ senderId }` with that connection's id. The returned object has the treaty's storage procedures. Each call returns a promise. Client `room.treaty.storage` calls return `void`. These host calls do not. Do not destructure the proxy.
 
 ```ts
 const storage = sessions.__experimental_storage({ senderId });

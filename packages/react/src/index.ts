@@ -5,6 +5,8 @@ export type {
     InferBundleRoom,
     PluvProviderProps,
     PluvRoomProviderProps,
+    StorageBundle,
+    StorageDataHook,
+    StorageFieldBundle,
     SubscriptionHookOptions,
-    UseStorageResult,
 } from "./types";

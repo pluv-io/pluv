@@ -94,9 +94,7 @@ const bundle = createBundle(io);
 
 export const {
   // ... other utils
-  usePresence,
-  useStorage,
-  useStorageField,
+  storage,
 } = bundle;
 
 export type PluvIORoom = InferBundleRoom<typeof bundle>;
@@ -113,7 +111,7 @@ import { createEditor, Editor, Transforms } from "slate";
 import { Editable, Slate, withReact } from "slate-react";
 
 // From the bundle created above
-import { useStorageField } from "./pluv";
+import { storage } from "./pluv";
 
 const initialValue: Descendant[] = [
   {
@@ -125,7 +123,7 @@ const initialValue: Descendant[] = [
 export interface SlateEditorProps {}
 
 export const SlateEditor: FC<SlateEditorProps> = () => {
-  const [, xmlText] = useStorageField("myEditor");
+  const xmlText = storage.myEditor.useRawField();
 
   const editor = useMemo(() => {
     // The xmlText will be null while pluv.io is still connecting

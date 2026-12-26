@@ -27,6 +27,7 @@ export const {
 
   // utils
   event,
+  storage,
 
   // hooks
   useBroadcast,
@@ -40,13 +41,11 @@ export const {
   useMyself,
   useOther,
   useOthers,
-  usePresence,
   useRedo,
   useRoom,
   useRoomError,
   useRoomStats,
-  useStorage,
-  useStorageField,
+  useTreaty,
   useTransact,
   useUndo,
 } = createBundle(client);
@@ -56,10 +55,10 @@ export const {
 
 By default, storage hooks return `null` until CRDT storage is loaded. Pass `{ suspense: true }` to make them wait instead.
 
-Wrap the components that use those hooks in `<Suspense>`. This applies to `useStorage`, `useStorageField`, `useDoc`, `useTransact`, and the undo/redo hooks. Presence and connection hooks do not wait. If the room closes or storage becomes unavailable while a hook is waiting, the nearest error boundary handles the rejection.
+Wrap the components that use those hooks in `<Suspense>`. This applies to `storage.useData`, `storage.messages.useData`, `storage.messages.useRawField`, `useDoc`, `useTransact`, and the undo/redo hooks. Presence, treaty, and connection hooks do not wait. If the room closes or storage becomes unavailable while a hook is waiting, the nearest error boundary handles the rejection.
 
 ```ts
-const { useStorageField } = createBundle(client, { suspense: true });
+const { storage } = createBundle(client, { suspense: true });
 ```
 
 ## CreateBundle
@@ -271,7 +270,7 @@ useRoomError((error) => {
 
 Returns `[myPresence: TPresence | null, updatePresence: Function]`
 
-The current presence value and [`updateMyPresence`](/docs/api-reference/client#pluvroomupdatemypresence). Call this to read or patch fields. [`usePresence`](/docs/api-reference/react#usepresence) runs a treaty presence procedure. A selector narrows the value and skips rerenders when that result is unchanged.
+The current presence value and [`updateMyPresence`](/docs/api-reference/client#pluvroomupdatemypresence). Call this to read or patch fields. [`useTreaty`](/docs/api-reference/react#usetreaty) runs a treaty presence procedure. A selector narrows the value and skips rerenders when that result is unchanged.
 
 ```tsx
 // Presence shape comes from the shared treaty, not from client config.
@@ -374,36 +373,26 @@ const viewers = useRoomStats((stats) => stats.userCount);
 const operators = useRoomStats((stats) => stats.userCount, { kinds: ["operator"] });
 ```
 
-### usePresence
+### useTreaty
 
-The treaty presence procedure proxy ([`room.presence`](/docs/api-reference/client#pluvroompresence)). Call this to run a procedure. [`useMyPresence`](/docs/api-reference/react#usemypresence) reads and patches the current value. Do not destructure the proxy.
-
-```ts
-const presence = usePresence();
-
-presence.select({ id: "item-1" });
-```
-
-### useStorage
-
-The treaty storage procedure proxy ([`room.storage`](/docs/api-reference/client#pluvroomstorage)). Call this to run a procedure. Procedures throw until storage is loaded. [`useStorageField`](/docs/api-reference/react#usestoragefield) reads one field. Do not destructure the proxy.
+The treaty procedure proxies ([`room.treaty`](/docs/api-reference/client#pluvroomtreaty)). Call this to run a presence or storage procedure. Storage procedures throw until storage is loaded. [`storage.messages.useData`](/docs/api-reference/react#storage) reads a field. Do not destructure the proxies.
 
 ```ts
-const storage = useStorage();
+const t = useTreaty();
 
-storage.addMessage({ text: "hello" });
+t.presence.select({ id: "item-1" });
+t.storage.addMessage({ text: "hello" });
 ```
 
-### useStorageField
+### storage
 
-Returns `[TData | null, SharedType | null]`
+Read storage through this namespace. `storage.useData()` returns the whole document as JSON. `storage.messages.useData()` returns one top-level field. A selector narrows the value and skips rerenders when that result is unchanged. Both values are `null` until storage is loaded. With `createBundle(client, { suspense: true })`, the hook waits and the value is defined.
 
-`useStorageField(key)` returns `[json, sharedType]` for one top-level field. Call this to read a field. Both values are `null` until storage is loaded. With `createBundle(client, { suspense: true })`, the hook waits and both are defined. The second value is the shared type: a native Loro container whose inferred type is the schema overlay (`LoroSchemaList`, `LoroSchemaMap`, `LoroSchemaMovableList`, `LoroSchemaText`, `LoroSchemaTree`), or a native Yjs instance whose inferred type is the schema overlay (`YjsSchemaArray`, `YjsSchemaMap`, `YjsSchemaText`). Declare fields on the treaty with `y` / `l` from `@pluv/crdt-yjs/schema` or `@pluv/crdt-loro/schema`; nested runtime inserts use `yjs` / `loro` from the CRDT package root ([Yjs storage](/docs/guides/storage/yjs), [Loro storage](/docs/guides/storage/loro)). [`useStorage`](/docs/api-reference/react#usestorage) runs a procedure. [`room.getStorage`](/docs/api-reference/client#pluvroomgetstorage) is the shared type. [`room.getStorageJson`](/docs/api-reference/client#pluvroomgetstoragejson) is the snapshot.
+`storage.messages.useRawField()` returns the shared type for that field. Call this when a procedure is the wrong tool. The value is a native Loro container whose inferred type is the schema overlay (`LoroSchemaList`, `LoroSchemaMap`, `LoroSchemaMovableList`, `LoroSchemaText`, `LoroSchemaTree`), or a native Yjs instance whose inferred type is the schema overlay (`YjsSchemaArray`, `YjsSchemaMap`, `YjsSchemaText`). Declare fields on the treaty with `y` / `l` from `@pluv/crdt-yjs/schema` or `@pluv/crdt-loro/schema`; nested runtime inserts use `yjs` / `loro` from the CRDT package root ([Yjs storage](/docs/guides/storage/yjs), [Loro storage](/docs/guides/storage/loro)). [`useTreaty`](/docs/api-reference/react#usetreaty) runs a procedure. [`room.storage`](/docs/api-reference/client#pluvroomstorage) is the client equivalent.
 
 ```tsx
-const [messages, sharedType] = useStorageField("messages");
-
-sharedType?.push(["world~!"]);
+const messages = storage.messages.useData();
+const sharedType = storage.messages.useRawField();
 
 messages?.map((message, key) => <div key={key}>{message}</div>);
 ```
@@ -419,7 +408,7 @@ You can specify a 2nd parameter to transact with a different transaction origin.
 For more information see: [History](/docs/guides/history)
 
 ```ts
-const [messages, sharedType] = useStorageField("messages");
+const sharedType = storage.messages.useRawField();
 const transact = useTransact();
 
 transact((tx) => {

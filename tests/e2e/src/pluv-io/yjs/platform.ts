@@ -42,6 +42,6 @@ export const {
     useConnection,
     useMyPresence,
     useOthers,
-    useStorageField,
+    storage,
     useTransact,
 } = bundle;

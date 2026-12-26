@@ -3,6 +3,7 @@ import { json } from "@pluv/crdt/schema";
 import { yjs } from "@pluv/crdt-yjs";
 import {
     y,
+    type InferYjsJson,
     type InferYjsStorage,
     type YjsSchemaArray,
     type YjsSchemaMap,
@@ -45,6 +46,7 @@ const storage = y.schema({
 });
 
 type Storage = InferYjsStorage<typeof storage>;
+type StorageJson = InferYjsJson<typeof storage>;
 type Profile = Storage["profiles"] extends YjsSchemaArray<infer TItem, unknown> ? TItem : never;
 
 expectTypeOf<Storage["groceries"]>().toEqualTypeOf<YjsSchemaArray<string, string>>();
@@ -306,22 +308,34 @@ const client = createClient<typeof ioServer>().config({
 
 const room = client.createRoom("schema-room");
 
-expectTypeOf(room.getStorage("groceries")).toEqualTypeOf<YjsSchemaArray<string, string> | null>();
-expectTypeOf(room.getStorage("messages")).toEqualTypeOf<YjsSchemaArray<
+expectTypeOf(room.storage.groceries.getRawField()).toEqualTypeOf<YjsSchemaArray<
+    string,
+    string
+> | null>();
+expectTypeOf(room.storage.messages.getRawField()).toEqualTypeOf<YjsSchemaArray<
     YjsSchemaMap<string, string>,
     Record<string, string>
 > | null>();
-expectTypeOf(room.getStorage("chats")).toEqualTypeOf<YjsSchemaMap<YjsSchemaText, string> | null>();
-expectTypeOf(room.getStorage("title")).toEqualTypeOf<YjsSchemaText | null>();
-expectTypeOf(room.getStorage("body")).toEqualTypeOf<YXmlText | null>();
-expectTypeOf(room.getStorage("block")).toEqualTypeOf<YXmlElement | null>();
-expectTypeOf(room.getStorage("fragment")).toEqualTypeOf<YXmlFragment | null>();
+expectTypeOf(room.storage.chats.getRawField()).toEqualTypeOf<YjsSchemaMap<
+    YjsSchemaText,
+    string
+> | null>();
+expectTypeOf(room.storage.title.getRawField()).toEqualTypeOf<YjsSchemaText | null>();
+expectTypeOf(room.storage.body.getRawField()).toEqualTypeOf<YXmlText | null>();
+expectTypeOf(room.storage.block.getRawField()).toEqualTypeOf<YXmlElement | null>();
+expectTypeOf(room.storage.fragment.getRawField()).toEqualTypeOf<YXmlFragment | null>();
+expectTypeOf(room.storage.getData()).toEqualTypeOf<StorageJson | null>();
+expectTypeOf(room.storage.groceries.getData()).toEqualTypeOf<string[] | null>();
+expectTypeOf(room.storage.messages.getData()).toEqualTypeOf<Record<string, string>[] | null>();
+expectTypeOf<StorageJson["messages"]>().toEqualTypeOf<Record<string, string>[]>();
+expectTypeOf<StorageJson["chats"]>().toEqualTypeOf<Record<string, string>>();
 
-const groceries = room.getStorage("groceries");
+const groceries = room.storage.groceries.getRawField();
 if (groceries) {
     groceries satisfies YArray<string>;
     groceries.push(["milk"]);
-    // @ts-expect-error getStorage arrays reject numbers
+    expectTypeOf(groceries.toJSON()).toEqualTypeOf<string[]>();
+    // @ts-expect-error getRawField arrays reject numbers
     groceries.push([1]);
 }
 
@@ -338,33 +352,37 @@ room.transact((docStorage) => {
 
 expectTypeOf(room.getDoc().get()).toEqualTypeOf<Storage>();
 
-const { useStorageField } = createBundle(client);
+const { storage: storageHooks } = createBundle(client);
 
-const groceriesField = useStorageField("groceries");
-const messagesField = useStorageField("messages");
-const chatsField = useStorageField("chats");
-const titleField = useStorageField("title");
-const bodyField = useStorageField("body");
+expectTypeOf(storageHooks.useData()).toEqualTypeOf<StorageJson | null>();
+expectTypeOf(storageHooks.groceries.useData()).toEqualTypeOf<string[] | null>();
+expectTypeOf(storageHooks.messages.useData()).toEqualTypeOf<Record<string, string>[] | null>();
 
-expectTypeOf(groceriesField[1]).toEqualTypeOf<YjsSchemaArray<string, string> | null>();
-expectTypeOf(messagesField[1]).toEqualTypeOf<YjsSchemaArray<
+const groceriesField = storageHooks.groceries.useRawField();
+const messagesField = storageHooks.messages.useRawField();
+const chatsField = storageHooks.chats.useRawField();
+const titleField = storageHooks.title.useRawField();
+const bodyField = storageHooks.body.useRawField();
+
+expectTypeOf(groceriesField).toEqualTypeOf<YjsSchemaArray<string, string> | null>();
+expectTypeOf(messagesField).toEqualTypeOf<YjsSchemaArray<
     YjsSchemaMap<string, string>,
     Record<string, string>
 > | null>();
-expectTypeOf(chatsField[1]).toEqualTypeOf<YjsSchemaMap<YjsSchemaText, string> | null>();
-expectTypeOf(titleField[1]).toEqualTypeOf<YjsSchemaText | null>();
-expectTypeOf(bodyField[1]).toEqualTypeOf<YXmlText | null>();
+expectTypeOf(chatsField).toEqualTypeOf<YjsSchemaMap<YjsSchemaText, string> | null>();
+expectTypeOf(titleField).toEqualTypeOf<YjsSchemaText | null>();
+expectTypeOf(bodyField).toEqualTypeOf<YXmlText | null>();
 
-if (groceriesField[1]) {
-    groceriesField[1] satisfies YArray<string>;
-    groceriesField[1].push(["bread"]);
-    // @ts-expect-error useStorageField arrays reject numbers
-    groceriesField[1].push([1]);
+if (groceriesField) {
+    groceriesField satisfies YArray<string>;
+    groceriesField.push(["bread"]);
+    // @ts-expect-error useRawField arrays reject numbers
+    groceriesField.push([1]);
 }
 
-if (messagesField[1]) {
-    messagesField[1].get(0) satisfies YMap<string>;
-    messagesField[1].get(0).set("message", "updated");
+if (messagesField) {
+    messagesField.get(0) satisfies YMap<string>;
+    messagesField.get(0).set("message", "updated");
     // @ts-expect-error nested field maps reject numbers
-    messagesField[1].get(0).set("message", 1);
+    messagesField.get(0).set("message", 1);
 }

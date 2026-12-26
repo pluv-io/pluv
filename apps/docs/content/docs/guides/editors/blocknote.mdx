@@ -88,9 +88,7 @@ const bundle = createBundle(io);
 export const {
   // ... other utils
   useRoom,
-  usePresence,
-  useStorage,
-  useStorageField,
+  storage,
 } = bundle;
 
 export type PluvIORoom = InferBundleRoom<typeof bundle>;
@@ -108,7 +106,7 @@ import { y } from "@pluv/crdt-yjs/schema";
 import type { FC } from "react";
 import { useMemo } from "react";
 import type { XmlFragment as YXmlFragment } from "yjs";
-import { useRoom, useStorageField } from "./pluv";
+import { useRoom, storage } from "./pluv";
 
 const EXAMPLE_USER = { name: "john doe", color: "#6B5CFF" };
 
@@ -153,7 +151,7 @@ const BlockNoteEditorInner: FC<BlockNoteEditorInnerProps> = ({ fragment }) => {
 export interface BlockNoteEditorProps {}
 
 export const BlockNoteEditor: FC<BlockNoteEditorProps> = () => {
-  const [, fragment] = useStorageField("myEditor");
+  const fragment = storage.myEditor.useRawField();
 
   // While the fragment is still null (i.e. room is still connecting), we can
   // show a loading state in the meantime

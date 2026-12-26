@@ -102,7 +102,7 @@ const io = createClient<typeof ioServer>().config({
 
 const bundle = createBundle(io);
 
-export const { PluvRoomProvider, useStorageField, useTransact } = bundle;
+export const { PluvRoomProvider, storage, useTransact } = bundle;
 
 export type PluvIORoom = InferBundleRoom<typeof bundle>;
 ```
@@ -138,21 +138,21 @@ export const PluvRoom: FC = ({ children, id }) => {
 };
 ```
 
-Finally, we can then read and write to our [Loro container type](https://loro.dev/docs/tutorial/loro_doc#container-types) via the `useStorageField` hook we exported earlier.
+Finally, we can then read our [Loro container type](https://loro.dev/docs/tutorial/loro_doc#container-types) via `storage.groceries.useData` from the bundle we exported earlier.
 
 ```tsx
 // frontend/GroceryList.tsx
 
 import type { FC } from "react";
-import { useStorageField } from "./pluv";
+import { storage } from "./pluv";
 
 export interface GroceryListProps {}
 
 export const GroceryList: FC<GroceryListProps> = () => {
-  const [groceries, loroList] = useStorageField("groceries");
+  const groceries = storage.groceries.useData();
 
   // These values will be null while the room is still connecting
-  if (!groceries || !loroList) return <div>Loading...</div>
+  if (!groceries) return <div>Loading...</div>
 
   return (
     <ul>
@@ -173,14 +173,14 @@ To mutate the value of `groceries`, we simply need to perform a mutation to the 
 import { loro } from "@pluv/crdt-loro";
 import { l } from "@pluv/crdt-loro/schema";
 import { LoroList, LoroMap, LoroText } from "loro-crdt";
-import { useStorageField, useTransact } from "./pluv";
+import { storage, useTransact } from "./pluv";
 
 const transact = useTransact();
 
 // "groceries" is a key from the root properties of `l.schema`
 // loroList is a native LoroList. The inferred type is LoroSchemaList, so toJSON() is string[]
-const [groceries, loroList] = useStorageField("groceries");
-//                ^? const loroList: LoroSchemaList<string, string> | null
+const loroList = storage.groceries.useRawField();
+//    ^? const loroList: LoroSchemaList<string, string> | null
 
 // IMPORTANT!
 // Loro requires explicitly committing changes to the doc to register changes.
@@ -234,7 +234,7 @@ The helpers mirror [Loro container types](https://loro.dev/docs/tutorial/loro_do
 import { loro } from "@pluv/crdt-loro";
 import { l } from "@pluv/crdt-loro/schema";
 import { LoroText } from "loro-crdt";
-import { PluvRoomProvider, useStorageField, useTransact } from "./pluv";
+import { PluvRoomProvider, storage, useTransact } from "./pluv";
 
 // initialStorage is JSON only
 <PluvRoomProvider
@@ -253,8 +253,8 @@ import { PluvRoomProvider, useStorageField, useTransact } from "./pluv";
 const transact = useTransact();
 // "chats" is a key from the root properties of `l.schema`
 // loroMap is a native LoroMap. The inferred type is LoroSchemaMap, so toJSON() is Record<string, string>
-const [chats, loroMap] = useStorageField("chats");
-//            ^? const loroMap: LoroSchemaMap<Record<string, LoroSchemaText>, Record<string, string>> | null
+const loroMap = storage.chats.useRawField();
+//    ^? const loroMap: LoroSchemaMap<Record<string, LoroSchemaText>, Record<string, string>> | null
 
 transact(() => {
   // The `loro` module from @pluv/crdt-loro returns the native

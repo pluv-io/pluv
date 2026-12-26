@@ -48,8 +48,8 @@ export const treaty = t.router({
 Call a procedure on the room:
 
 ```ts
-room.presence.select({ id: "item-1" });
-room.storage.addMessage({ text: "hello" });
+room.treaty.presence.select({ id: "item-1" });
+room.treaty.storage.addMessage({ text: "hello" });
 ```
 
 A presence procedure receives `{ user, presence, json, operator }`. Return the fields you want to change. `user` is the treaty user after a successful join. `operator` is set for an operator and `null` for a user. `presence` is a copy, so changing it does not update the room. `json` is computed the first time you read it.
@@ -130,7 +130,7 @@ const addMessage = t.procedure.storage
     storage.messages.push([`${loaded.id}:${text}`]);
   });
 
-room.storage.addMessage({ text: "hello" });
+room.treaty.storage.addMessage({ text: "hello" });
 ```
 
 `prepare` runs where you called the procedure. A client call runs it in the browser and returns before the server write finishes. A host call runs it on your server and finishes after the write is sent to the room. If `prepare` fails, nothing is written. A host call rejects. A client call has already returned, and the failure is logged.
@@ -139,7 +139,7 @@ room.storage.addMessage({ text: "hello" });
 
 ## Run a procedure on the server
 
-`room.presence` and `room.storage` run the resolver in the browser. `room.server.presence` and `room.server.storage` send the procedure name and input to the server.
+`room.treaty.presence` and `room.treaty.storage` run the resolver in the browser. `room.server.presence` and `room.server.storage` send the procedure name and input to the server.
 
 Use this when the browser should not bundle the resolvers. Keep `createClient<typeof ioServer>()` so the procedure names and inputs stay typed. The client treaty can omit `.router()` when those calls go through `room.server`.
 
@@ -152,9 +152,9 @@ await room.server.storage.addMessage({ text: "hello" });
 
 ## Proxies
 
-Do not destructure `room.presence`, `room.storage`, `usePresence()`, or `useStorage()`. Each property access creates a new function, the same way `room.broadcast` does. Keep the proxy and call through it.
+Do not destructure `room.treaty.presence`, `room.treaty.storage`, or `useTreaty()`. Each property access creates a new function, the same way `room.broadcast` does. Keep the proxy and call through it.
 
-`useStorage()` is the proxy for storage procedures. Read a field with `useStorageField("messages")`. `updateMyPresence`, `transact`, and the native values from `useStorageField` are there when a procedure is the wrong tool.
+`useTreaty()` returns those procedure proxies. Read storage with `storage.messages.useData()`. `updateMyPresence`, `transact`, and `storage.messages.useRawField()` are there when a procedure is the wrong tool.
 
 ## Related
 

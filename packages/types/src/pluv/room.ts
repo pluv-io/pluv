@@ -196,6 +196,11 @@ export type StorageProcedureProxy<
     ) => void;
 };
 
+export type TreatyApi<TTreaty extends TreatyLike = TreatyLike> = {
+    presence: PresenceProcedureProxy<TTreaty["_defs"]["procedures"]["presence"]>;
+    storage: StorageProcedureProxy<TTreaty["_defs"]["procedures"]["storage"]>;
+};
+
 export type ServerPresenceProcedureProxy<
     TProcedures extends Record<string, TreatyProcedureLike<"presence">> = {},
     TPresence = JsonObject | null,
@@ -252,31 +257,24 @@ export type StorageSubscriptionCallback<
     TKey extends keyof TJson,
 > = (value: TJson[TKey]) => void;
 
-export type StorageSubscriptionFn<TJson extends Record<string, any>> = <TKey extends keyof TJson>(
-    key: TKey,
-    fn: StorageSubscriptionCallback<TJson, TKey>,
-) => () => void;
+export type StorageFieldApi<TData, TRaw> = {
+    getData: () => TData | null;
+    getRawField: () => TRaw | null;
+    subscribe: (callback: (value: TData) => void) => () => void;
+};
 
-export type StorageRootSubscriptionCallback<TJson extends Record<string, any>> = (
-    value: TJson,
-) => void;
-
-export type StorageRootSubscriptionFn<TJson extends Record<string, any>> = (
-    callback: StorageRootSubscriptionCallback<TJson>,
-) => () => void;
-
-export type StorageProxy<TJson extends Record<string, any>> = StorageSubscriptionFn<TJson> &
-    StorageRootSubscriptionFn<TJson> & {
-        [PKey in keyof TJson]: (callback: StorageSubscriptionCallback<TJson, PKey>) => () => void;
-    };
+export type StorageApi<TJson extends Record<string, any>, TStorage extends Record<string, any>> = {
+    getData: () => TJson | null;
+    subscribe: (callback: (value: TJson) => void) => () => void;
+} & {
+    [TKey in keyof TJson & keyof TStorage]: StorageFieldApi<TJson[TKey], TStorage[TKey]>;
+};
 
 export type SubscribeFn<TValue extends unknown> = (callback: (value: TValue) => void) => () => void;
 
-export type SubscribeProxy<
-    TIO extends IOLike,
-    TPresence extends Record<string, any>,
-    TJson extends Record<string, any>,
-> = (<TSubject extends keyof StateNotifierSubjects<TIO, TPresence>>(
+export type SubscribeProxy<TIO extends IOLike, TPresence extends Record<string, any>> = (<
+    TSubject extends keyof StateNotifierSubjects<TIO, TPresence>,
+>(
     name: TSubject,
     callback: SubscriptionCallback<TIO, TPresence, TSubject>,
 ) => () => void) & {
@@ -288,7 +286,6 @@ export type SubscribeProxy<
     other: OtherSubscriptionFn<TIO, TPresence>;
     others: OthersSubscriptionFn<TIO, TPresence>;
     roomStats: SubscribeFn<RoomStats>;
-    storage: StorageProxy<TJson>;
     storageLoaded: SubscribeFn<boolean>;
 };
 
@@ -309,9 +306,9 @@ export interface RoomLike<
 > {
     id: string;
     broadcast: BroadcastProxy<TIO>;
-    presence: PresenceProcedureProxy<TTreaty["_defs"]["procedures"]["presence"]>;
     server: ServerRoomProxy<TTreaty, TPresence | null>;
-    storage: StorageProcedureProxy<TTreaty["_defs"]["procedures"]["storage"]>;
+    storage: StorageApi<TJson, TStorage>;
+    treaty: TreatyApi<TTreaty>;
 
     addEventListener<TKind extends keyof RoomEventListenerMap>(
         kind: TKind,
@@ -341,18 +338,13 @@ export interface RoomLike<
 
     getRoomStats(options?: ParticipantKindsOptions): RoomStats;
 
-    getStorage<TKey extends keyof TStorage>(type: TKey): TStorage[TKey] | null;
-
-    getStorageJson(): TJson | null;
-    getStorageJson<TKey extends keyof TJson>(type: TKey): TJson[TKey] | null;
-
     getStorageLoaded: () => boolean;
 
     listUsers(options?: ListUsersOptions): Promise<ListUsersResult<TIO>>;
 
     redo(): void;
 
-    subscribe: SubscribeProxy<TIO, TPresence, TJson>;
+    subscribe: SubscribeProxy<TIO, TPresence>;
 
     transact(fn: (storage: TStorage) => void, origin?: string): void;
 

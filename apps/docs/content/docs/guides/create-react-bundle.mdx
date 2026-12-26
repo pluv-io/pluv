@@ -56,6 +56,7 @@ export const {
 
   // utils
   event,
+  storage,
 
   // hooks
   useBroadcast,
@@ -73,9 +74,7 @@ export const {
   useRoom,
   useRoomError,
   useRoomStats,
-  usePresence,
-  useStorage,
-  useStorageField,
+  useTreaty,
   useTransact,
   useUndo,
 } = createBundle(client);
@@ -90,8 +89,7 @@ Wrap the components that use those hooks in `<Suspense>`.
 ```tsx
 export const {
   PluvRoomProvider,
-  useStorage,
-  useStorageField,
+  storage,
 } = createBundle(client, { suspense: true });
 
 <PluvRoomProvider room="room-id" initialPresence={{}} initialStorage={{ messages: [] }}>
@@ -101,7 +99,7 @@ export const {
 </PluvRoomProvider>
 ```
 
-This applies to `useStorage`, `useStorageField`, `useDoc`, `useTransact`, and the undo/redo hooks. Presence and connection hooks do not wait.
+This applies to `storage.useData`, `storage.messages.useData`, `storage.messages.useRawField`, `useDoc`, `useTransact`, and the undo/redo hooks. Presence, treaty, and connection hooks do not wait.
 
 ## Related
 

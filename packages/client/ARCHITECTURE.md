@@ -12,6 +12,7 @@ User-facing room behavior is the MDX under `apps/docs/content/docs/` on your che
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Endpoints, `createRoom`, one room instance            | `packages/client/src/PluvClient.ts`, `createClient.ts`                                   |
 | Socket, protocol, heartbeat, reconnect                | `packages/client/src/PluvRoom.ts`                                                        |
+| Storage reads, raw fields, and field listeners        | `packages/client/src/createStorageApi.ts` (`PluvRoom.storage`)                           |
 | Hold remote updates until the doc has loaded          | `packages/client/src/StorageSync.ts`                                                     |
 | Apply encoded bytes, undo, initial seed               | `packages/client/src/CrdtManager.ts`                                                     |
 | Local updates kept across reload (default is a no-op) | `packages/client/src/StorageStore.ts`. IndexedDB replacement: `packages/addon-indexeddb` |
@@ -33,7 +34,7 @@ User-facing room behavior is the MDX under `apps/docs/content/docs/` on your che
 4. The server sends `$registered` (self). The client stores the connection id, user, and presence, then sends `$initializeSession` with current presence, the doc state vector, and a local update. That update is the storage-store backlog when one exists, otherwise the factory's initial state.
 5. The server sends `$storageReceived` (self). The client applies that payload, then drains anything `StorageSync` held, sets storage to `Synced`, and sends `$updateStorage` of the full encoded state with origin `$initialized`.
 
-Until step 5 finishes, `getStorage` stays unloaded. Treaty storage procedures throw until storage is loaded. Presence procedures throw until the local user exists.
+Until step 5 finishes, `storage.*.getRawField()` stays unloaded. Treaty storage procedures throw until storage is loaded. Presence procedures throw until the local user exists.
 
 ## Remote storage
 

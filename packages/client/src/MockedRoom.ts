@@ -22,11 +22,10 @@ import type {
     RoomLike,
     RoomStats,
     StateNotifierSubjects,
+    StorageApi,
     StorageProcedureProxy,
-    StorageProxy,
-    StorageRootSubscriptionCallback,
-    StorageSubscriptionCallback,
     SubscribeProxy,
+    TreatyApi,
     SubscriptionCallback,
     UpdateMyPresenceAction,
     UserInfo,
@@ -46,6 +45,7 @@ import { UsersManager } from "./UsersManager";
 import { UsersNotifier } from "./UsersNotifier";
 import { MAX_PRESENCE_SIZE_BYTES } from "./constants";
 import { createNamedProcedureProxy } from "./createNamedProcedureProxy";
+import { createStorageApi } from "./createStorageApi";
 import type {
     InferClientInput,
     InferClientOutput,
@@ -265,7 +265,7 @@ export class MockedRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLi
         return this._usersManager.getOccupancy(options);
     };
 
-    public getStorage = <TKey extends keyof InferStorage<TDefs["storage"]>>(
+    private getStorage = <TKey extends keyof InferStorage<TDefs["storage"]>>(
         type: TKey,
     ): InferStorage<TDefs["storage"]>[TKey] | null => {
         const sharedType = this._crdtManager.get(type);
@@ -279,11 +279,11 @@ export class MockedRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLi
      * The document for this connection.
      * Once the connection is gone, there is no document.
      */
-    public getStorageJson(): InferJson<TDefs["storage"]> | null;
-    public getStorageJson<TKey extends keyof InferJson<TDefs["storage"]>>(
+    private getStorageJson(): InferJson<TDefs["storage"]> | null;
+    private getStorageJson<TKey extends keyof InferJson<TDefs["storage"]>>(
         type: TKey,
     ): InferJson<TDefs["storage"]>[TKey] | null;
-    public getStorageJson<TKey extends keyof InferJson<TDefs["storage"]>>(type?: TKey) {
+    private getStorageJson<TKey extends keyof InferJson<TDefs["storage"]>>(type?: TKey) {
         if (this._state.connection.id === null) return null;
         if (typeof type === "undefined") return this._crdtManager.doc.toJson();
 
@@ -346,34 +346,42 @@ export class MockedRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLi
         storage: createNamedProcedureProxy((name, data) => this._invokeServerStorage(name, data)),
     } as ServerRoomProxy<TDefs["treaty"], InferClientPresence<TDefs> | null>;
 
-    public presence = new Proxy(
-        async (name: string, data: unknown): Promise<void> => {
-            await this._runPresenceProcedure(name, data);
-        },
-        {
-            get(fn, prop) {
-                return (data: unknown): Promise<void> => fn(prop as string, data);
-            },
-        },
-    ) as PresenceProcedureProxy<TDefs["treaty"]["_defs"]["procedures"]["presence"]>;
-
     public redo = (): void => {
         this._crdtManager.doc.redo();
     };
 
-    public storage = new Proxy(
-        (name: string, data: unknown): void => {
-            this._runStorageProcedure(name, data);
-        },
-        {
-            get(fn, prop) {
-                return (data: unknown): void => fn(prop as string, data);
-            },
-        },
-    ) as StorageProcedureProxy<TDefs["treaty"]["_defs"]["procedures"]["storage"]>;
+    public readonly storage: StorageApi<
+        InferJson<TDefs["storage"]>,
+        InferStorage<TDefs["storage"]>
+    > = createStorageApi({
+        getData: () => this.getStorageJson(),
+        getFieldData: (key) => this.getStorageJson(key),
+        getRawField: (key) => this.getStorage(key),
+        subscribeField: (key, callback) => this._crdtNotifier.subscribe(key, callback),
+        subscribeRoot: (callback) => this._crdtNotifier.subcribeRoot(callback),
+    });
 
-    public storageRoot = (fn: (value: InferJson<TDefs["storage"]>) => void): (() => void) => {
-        return this._crdtNotifier.subcribeRoot(fn);
+    public readonly treaty: TreatyApi<TDefs["treaty"]> = {
+        presence: new Proxy(
+            async (name: string, data: unknown): Promise<void> => {
+                await this._runPresenceProcedure(name, data);
+            },
+            {
+                get(fn, prop) {
+                    return (data: unknown): Promise<void> => fn(prop as string, data);
+                },
+            },
+        ) as PresenceProcedureProxy<TDefs["treaty"]["_defs"]["procedures"]["presence"]>,
+        storage: new Proxy(
+            (name: string, data: unknown): void => {
+                this._runStorageProcedure(name, data);
+            },
+            {
+                get(fn, prop) {
+                    return (data: unknown): void => fn(prop as string, data);
+                },
+            },
+        ) as StorageProcedureProxy<TDefs["treaty"]["_defs"]["procedures"]["storage"]>,
     };
 
     public subscribe = new Proxy(
@@ -478,12 +486,11 @@ export class MockedRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLi
 
                 if (prop === "event") return this._event;
                 if (prop === "other") return this._other;
-                if (prop === "storage") return this.#_storage;
 
                 throw new Error(`Unknown subscription: ${String(prop)}`);
             },
         },
-    ) as SubscribeProxy<TDefs["io"], InferClientPresence<TDefs>, InferJson<TDefs["storage"]>>;
+    ) as SubscribeProxy<TDefs["io"], InferClientPresence<TDefs>>;
 
     public transact = (
         fn: (storage: InferStorage<TDefs["storage"]>) => void,
@@ -743,26 +750,4 @@ export class MockedRoom<TDefs extends ClientDefs = ClientDefs> implements RoomLi
             } as Id<IOEventMessage<TDefs["io"], typeof _type>>);
         });
     }
-
-    #_storage = new Proxy(
-        <TKey extends keyof InferJson<TDefs["storage"]>>(
-            key: TKey,
-            callback: StorageSubscriptionCallback<InferJson<TDefs["storage"]>, TKey>,
-        ): (() => void) => this._crdtNotifier.subscribe(key, callback),
-        {
-            get: (fn, prop) => {
-                type _Json = InferJson<TDefs["storage"]>;
-
-                if (!!prop) {
-                    return (callback: StorageRootSubscriptionCallback<_Json>) => {
-                        return this._crdtNotifier.subcribeRoot(callback);
-                    };
-                }
-
-                return (callback: StorageSubscriptionCallback<_Json, keyof _Json>) => {
-                    return fn(prop as keyof InferJson<TDefs["storage"]>, callback);
-                };
-            },
-        },
-    ) as StorageProxy<InferJson<TDefs["storage"]>>;
 }
