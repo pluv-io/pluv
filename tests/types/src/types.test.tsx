@@ -550,11 +550,11 @@ t.storage.missing({ text: "hello" });
 // @ts-expect-error storage field keys must exist on the schema
 storageHooks.missing.useData();
 // @ts-expect-error useStorage was replaced by storage.messages.useData
-void createBundle(client).useStorage;
+createBundle(client).useStorage();
 // @ts-expect-error usePresence was replaced by useTreaty
-void createBundle(client).usePresence;
+createBundle(client).usePresence();
 // @ts-expect-error useStorageField was replaced by storage.messages.useRawField
-void createBundle(client).useStorageField;
+createBundle(client).useStorageField();
 // @ts-expect-error useRawField lives on a storage field
 storageHooks.useRawField();
 
