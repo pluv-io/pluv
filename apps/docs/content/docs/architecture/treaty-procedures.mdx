@@ -17,4 +17,4 @@ A host call is the same procedure run from your server. It loads there, and the 
 
 The call resolves when that work finishes, and rejects when the procedure fails or times out. The promise stays pending while the server runs. It does not resolve with `null` to mean the call is still waiting. [PluvRoom.server](/docs/api-reference/client#pluvroomserver) lists the timeouts and the other reject cases.
 
-The `onStorageEdits` edit for a storage call includes the caller's user, the operator when the caller is an operator, and the procedure name.
+The `onStorageEdits` edit for a storage call includes the caller's user, the operator when the caller is an operator, and the procedure name. A server-run storage call may also include a truncated preview of the call args. A client-local call still only has the procedure name.

@@ -389,7 +389,7 @@ await room.server.storage("addMessage", { text: "hello" });
 
 `server.presence` resolves to the stored presence when the server reports success. The promise stays pending until then; it is not resolved with `null` to mean "still waiting." `server.storage` resolves when the server commit finishes. Both reject when the room is not connected, the local user is missing, the server reports a failure, the call times out, or the socket closes. Storage also rejects until [`getStorageLoaded`](/docs/api-reference/client#pluvroomgetstorageloaded) is true.
 
-Presence waits up to 10 seconds. Storage waits up to 60 seconds. Other clients still receive `$presenceUpdated` and `$storageUpdated`. The server records the caller and the procedure name on `onStorageEdits`. On timeout the client rejects; the server may still finish, and a retry runs the procedure again with a new `requestId` (avoid blind retries for non-idempotent storage).
+Presence waits up to 10 seconds. Storage waits up to 60 seconds. Other clients still receive `$presenceUpdated` and `$storageUpdated`. The server records the caller and the procedure name on `onStorageEdits`. A server-run storage call may also include a truncated preview of the call args. On timeout the client rejects; the server may still finish, and a retry runs the procedure again with a new `requestId` (avoid blind retries for non-idempotent storage).
 
 A client can share user, presence, and storage schemas without bundling `.resolve()`. Procedure names and inputs still have to match the server treaty. `createClient<typeof ioServer>()` supplies those types. [`MockedRoom`](/docs/api-reference/react#mockedroomprovider) has the same `server` API but runs local treaty resolvers, not server RPC.
 
