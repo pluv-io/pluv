@@ -33,7 +33,7 @@
         "commitizen": "^6.1.0",
         "cz-conventional-changelog": "^6.1.3",
         "eslint-plugin-turbo": "^2.11.17",
-        "oxfmt": "^0.83.0",
+        "oxfmt": "^0.84.0",
         "oxlint": "^1.98.0",
         "oxlint-tsgolint": "^7.1.2000",
         "turbo": "^2.11.17"
