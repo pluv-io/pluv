@@ -41,8 +41,8 @@
     },
     "devDependencies": {
         "@pluv/tsconfig": "workspace:^",
-        "loro-crdt": "^1.21.2",
-        "tsdown": "^0.23.11",
+        "loro-crdt": "^1.21.3",
+        "tsdown": "^0.23.13",
         "typescript": "7.1.2",
         "vitest": "^5.1.2"
     },
