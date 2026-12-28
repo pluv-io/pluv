@@ -1,5 +1,6 @@
 import type {
     IODefs,
+    IOStorageState,
     RoomEffects,
     RoomJoinActor,
     RoomPresenceSession,
@@ -404,6 +405,10 @@ export class RoomFacet<T extends IODefs = IODefs> {
 
     public async readStorageJson(): Promise<unknown> {
         return plain.json(await this.#room["~"].readStorageJson());
+    }
+
+    public async readStorageState(): Promise<IOStorageState | null> {
+        return plain.json(await this.#room["~"].readStorageState());
     }
 
     public async register(...options: Parameters<Room["~"]["register"]>): Promise<{
