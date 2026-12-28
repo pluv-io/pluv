@@ -29,6 +29,7 @@ import {
 } from "yjs";
 import { getYjsShare, hydrateTopLevel } from "../schema/hydrate";
 import type { InferYjsJson, InferYjsStorage } from "../schema/ySchema";
+import { encodeDiffRange } from "./encodeDiffRange";
 import type { YjsSchema } from "./YjsSchema";
 
 const MERGE_INTERVAL_MS = 1_000;
@@ -159,6 +160,12 @@ export class CrdtYjsDoc<TSchema extends YjsSchema = YjsSchema> implements CrdtDo
         return fromUint8Array(encodeStateAsUpdate(this.value, toUint8Array(stateVector)));
     }
 
+    public encodeDiffRange(from: string, to: string): string | null {
+        const diff = encodeDiffRange.encodeDiffRange(this.value, from, to);
+
+        return diff ? fromUint8Array(diff) : null;
+    }
+
     public getEncodedState(): string {
         return fromUint8Array(encodeStateAsUpdate(this.value));
     }
@@ -172,11 +179,23 @@ export class CrdtYjsDoc<TSchema extends YjsSchema = YjsSchema> implements CrdtDo
     }
 
     public readUpdateVersion(update: string): readonly (readonly [string, number])[] {
-        if (!update) return [];
+        return this.readUpdateSpan(update).end;
+    }
 
-        // `to` is the clock after these bytes. The state vector of an update drops
+    public readUpdateSpan(update: string): {
+        start: readonly (readonly [string, number])[];
+        end: readonly (readonly [string, number])[];
+    } {
+        if (!update) return { start: [], end: [] };
+
+        const meta = parseUpdateMeta(toUint8Array(update));
+
+        // `end` is the clock after these bytes. The state vector of an update drops
         // that clock when the bytes depend on an earlier change from the same client.
-        return clocksFromVector(parseUpdateMeta(toUint8Array(update)).to);
+        return {
+            start: clocksFromVector(meta.from),
+            end: clocksFromVector(meta.to),
+        };
     }
 
     public containsUpdate(update: string): boolean {

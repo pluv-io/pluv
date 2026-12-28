@@ -44,6 +44,10 @@ export class NoopCrdtDoc implements CrdtDocLike<any, {}, {}> {
         return "";
     }
 
+    public encodeDiffRange(_from: string, _to: string): string | null {
+        return null;
+    }
+
     public getEncodedState(): string {
         return "";
     }
@@ -58,6 +62,13 @@ export class NoopCrdtDoc implements CrdtDocLike<any, {}, {}> {
 
     public readUpdateVersion(_update: string): readonly (readonly [string, number])[] {
         return [];
+    }
+
+    public readUpdateSpan(_update: string): {
+        start: readonly (readonly [string, number])[];
+        end: readonly (readonly [string, number])[];
+    } {
+        return { start: [], end: [] };
     }
 
     public containsUpdate(_update: string): boolean {
