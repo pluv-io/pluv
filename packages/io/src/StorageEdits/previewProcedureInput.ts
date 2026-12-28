@@ -87,7 +87,7 @@ const withKey = (preview: JsonObject, key: string, value: Json): JsonObject =>
  * Shared objects are counted once. Cycles are left for stringify to reject.
  */
 const sourceStringsExceedCap = (data: unknown): boolean => {
-    const seen = new WeakSet<object>();
+    const seen = new WeakSet<WeakKey>();
     let bytes = 0;
 
     const walk = (value: unknown): boolean => {
