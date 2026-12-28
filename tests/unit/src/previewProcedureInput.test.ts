@@ -131,10 +131,12 @@ describe("previewProcedureInput", () => {
             JSON.parse('{"wrap":{"__proto__":{"x":1},"keep":true}}') as unknown,
         );
 
-        expect(preview.value?.wrap).toEqual(
-            JSON.parse('{"__proto__":{"x":1},"keep":true}') as unknown,
+        const wrap = preview.value?.wrap;
+
+        expect(wrap).toEqual(JSON.parse('{"__proto__":{"x":1},"keep":true}') as unknown);
+        expect(wrap !== null && typeof wrap === "object" && Object.hasOwn(wrap, "__proto__")).toBe(
+            true,
         );
-        expect(Object.hasOwn(preview.value?.wrap as object, "__proto__")).toBe(true);
     });
 
     it("caps omitted key names and marks the preview truncated", () => {
