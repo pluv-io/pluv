@@ -69,6 +69,10 @@ export class UserRoomFacet
         return (await this.#open()).readStorageJson();
     }
 
+    public async readStorageState(): ReturnType<RoomFacet["readStorageState"]> {
+        return (await this.#open()).readStorageState();
+    }
+
     public async register(
         ...options: Parameters<RoomFacet["register"]>
     ): ReturnType<RoomFacet["register"]> {

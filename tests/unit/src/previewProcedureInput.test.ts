@@ -12,7 +12,7 @@ import {
 import {
     isStorageEditInput,
     previewProcedureInput,
-} from "../../../packages/io/src/StorageEdits/previewProcedureInput";
+} from "../../../packages/io/src/StorageEdits/utils";
 
 const utf8Bytes = (value: unknown): number =>
     new TextEncoder().encode(JSON.stringify(value)).length;

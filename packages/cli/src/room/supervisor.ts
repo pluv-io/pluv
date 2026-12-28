@@ -296,6 +296,10 @@ export const createRoomSupervisor = <TEnv extends RoomSupervisorBindings>(
             await this.#sessions.onMessage(ws)({ data: message });
         }
 
+        public async readStorageState(): ReturnType<RoomSessionManager["readStorageState"]> {
+            return this.#sessions.readStorageState();
+        }
+
         #open(): RoomFacet {
             if (this.#facet) return this.#facet;
 
@@ -403,6 +407,7 @@ export const createRoomSupervisor = <TEnv extends RoomSupervisorBindings>(
                         this.#open().queueStorageFrames(frames);
                     },
                     readStorageJson: () => this.#open().readStorageJson(),
+                    readStorageState: () => this.#open().readStorageState(),
                     register: async (...args) => {
                         const token = args[0]?.token ?? null;
                         const registered = await this.#open().register({ token });

@@ -106,6 +106,10 @@ Also update `tests/unit/src/__utils__/TestPersistence.ts` and the adapter unit t
 
 The practical guide is `apps/docs/content/docs/guides/storage/edits.mdx`. The user-facing delivery rules are `apps/docs/content/docs/architecture/storage-edits.mdx`. The failure windows are in [`packages/io/ARCHITECTURE.md`](packages/io/ARCHITECTURE.md). The listener type is `onStorageEdits` in `packages/io/src/types.ts`. The app sets it on `io.server()`. Another listener may also call `storageEdits.subscribe` before `createRoom`. That subscriber list lives in `packages/io/src/ServerStorageEdits.ts`. The room tests are `tests/unit/src/IORoom.storageEdits.test.ts`, `tests/unit/src/IORoom.storageEdits.delivery.test.ts`, `tests/unit/src/IORoom.storageEdits.subscribe.test.ts`, and `tests/unit/src/IORoom.storageEdits.loro.test.ts`.
 
+### Storage state read
+
+The host asks a live room for the encoded document, state vector, and covered edit `seq`. The host method is `readStorageState` on `RoomSessionManager`. It waits on `_storageWrites` and runs on `SerialQueue`, then calls `readStorageState` on `IORoomInternal` in `packages/io/src/types.ts`. `StorageEdits.readState` flushes admitted edits and computes that `seq`. `@pluv/platform` `RoomFacet` forwards the same call. Hosted CLI forwarding lives in `packages/cli/src/room/facet.ts` and `packages/cli/src/room/supervisor.ts`. Tests are `tests/unit/src/IORoom.storageState.test.ts`, `tests/unit/src/IORoom.storageState.loro.test.ts`, and `tests/unit/src/coveredSeq.test.ts`.
+
 ### CRDT schema
 
 Kinds in `packages/crdt/src/schema`. Hydrate in `packages/crdt-yjs/src/schema/hydrate.ts` and `packages/crdt-loro/src/schema/hydrate.ts`. Encoded updates stay on `CrdtDocLike`. Leave Yjs and Loro imports in those two packages.

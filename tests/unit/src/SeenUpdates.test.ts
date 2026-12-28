@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SeenUpdates } from "../../../packages/io/src/StorageEdits/SeenUpdates";
+import { SeenUpdates } from "../../../packages/io/src/StorageEdits/utils";
 import type { StorageEditRecord } from "../../../packages/io/src/storageEditRecord";
 
 const record = (seq: number, update: string, accepted = false): StorageEditRecord => ({

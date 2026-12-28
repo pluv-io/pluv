@@ -1,9 +1,6 @@
 import type { JsonObject, OperatorUser } from "@pluv/types";
 import type { IODefs } from "./IODefs";
-import {
-    emptyProcedureInputPreview,
-    isStorageEditInput,
-} from "./StorageEdits/previewProcedureInput";
+import { emptyProcedureInputPreview, isStorageEditInput } from "./StorageEdits/utils";
 import type { IOStorageEdit, IOStorageEditDraft, IOStorageEditInput } from "./types";
 
 /**

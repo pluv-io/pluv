@@ -26,3 +26,5 @@ export const ioServer = io.server({
 Check `kind` before treating an entry as an edit. A server-run storage procedure may include a truncated `input` preview. Store each `seq` once. The same `seq` can arrive again. Do not wait on this room from the callback.
 
 [Storage edits](/docs/architecture/storage-edits) describes [what each entry contains](/docs/architecture/storage-edits#what-you-receive), [when a change is sent again](/docs/architecture/storage-edits#delivery), and [when a change can be left out](/docs/architecture/storage-edits#when-a-change-can-be-left-out).
+
+A host that wants the live encoded document can call `sessions.readStorageState()`. [Reading the live document](/docs/architecture/storage-edits#reading-the-live-document) describes that read.

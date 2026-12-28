@@ -1,6 +1,6 @@
 import type { CrdtDocLike } from "@pluv/types";
 import { describe, expect, it } from "vitest";
-import { coveredSeq } from "../../../packages/io/src/StorageEdits/coveredSeq";
+import { coveredDocumentSeq, coveredSeq } from "../../../packages/io/src/StorageEdits/utils";
 import type { StorageEditRecord } from "../../../packages/io/src/storageEditRecord";
 
 const doc = (contained: readonly string[]): CrdtDocLike<any, any> =>
@@ -68,5 +68,31 @@ describe("coveredSeq", () => {
         } as unknown as CrdtDocLike<any, any>;
 
         expect(coveredSeq([row(1, "bad"), row(2, "later")], throwing, true)).toBe(0);
+    });
+});
+
+describe("coveredDocumentSeq", () => {
+    it("returns the assigned seq when the snapshot already deleted every row", () => {
+        expect(coveredDocumentSeq([], doc([]), 4)).toBe(4);
+    });
+
+    it("keeps the deleted prefix when the first remaining row is not covered", () => {
+        const rows = [row(4, "missing"), row(5, "later")];
+
+        expect(coveredDocumentSeq(rows, doc(["later"]), 5)).toBe(3);
+    });
+
+    it("covers an unaccepted remaining row the document already contains", () => {
+        const rows = [row(4, "four"), row(5, "five", { accepted: false })];
+
+        expect(coveredDocumentSeq(rows, doc(["four", "five"]), 5)).toBe(5);
+    });
+
+    it("covers the first unaccepted seq when the document already contains it", () => {
+        expect(coveredDocumentSeq([row(1, "one", { accepted: false })], doc(["one"]), 1)).toBe(1);
+    });
+
+    it("returns 0 when nothing has been assigned", () => {
+        expect(coveredDocumentSeq([], doc([]), 0)).toBe(0);
     });
 });

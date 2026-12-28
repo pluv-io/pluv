@@ -253,7 +253,7 @@ const room = server.createRoom("my-example-room");
 const sessions = manageSessions(room);
 ```
 
-`sessions` is the socket list. The methods below are called on it. Host procedure calls are on the [experimental](/docs/api-reference/experimental) page.
+`sessions` is the socket list. The methods below are called on it. Host procedure calls are on the [experimental](/docs/api-reference/experimental) page. A host that wants the live encoded document can call `sessions.readStorageState()`. [Reading the live document](/docs/architecture/storage-edits#reading-the-live-document) describes that read.
 
 ## IORoom
 

@@ -410,6 +410,11 @@ const host = (options?: {
 
                 return open().readStorageJson();
             },
+            readStorageState: () => {
+                calls.push("readStorageState");
+
+                return open().readStorageState();
+            },
             register: async (...args) => {
                 calls.push("register");
                 activeRegisters += 1;
