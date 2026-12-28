@@ -54,3 +54,9 @@ An update that arrives before the changes it depends on is reported only after t
 Waiting updates past the document size limit can land in the document and still be left out.
 
 If the process dies before a change is recorded, that change is lost. The next start loads the previous snapshot without it. Closing the room on the same process still records a change that is already waiting.
+
+## Reading the live document
+
+A host can ask `sessions.readStorageState()` for the live encoded document, its state vector, and the edit `seq` that document covers. That read waits for storage writes that have already started. It is not `onStorageSnapshot` and not a second `onStorageEdits` stream.
+
+An empty room, or a change that does not have a `seq` yet, returns `null`. `seq` is the covered edit cursor. `0` means that cursor has not moved. A room with no `onStorageEdits` listener and no subscriber still returns the encoded document, with `seq` 0. The read flushes admitted edits. Delivery may then drop rows the stored snapshot already covers.

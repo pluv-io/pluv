@@ -8,11 +8,10 @@ import type {
     IOStorageEdit,
     IOStorageEditDraft,
     IOStorageEditsEvent,
+    IOStorageState,
     StorageHistoryCursor,
 } from "../types";
-import { containedUpdate, coveredSeq } from "./coveredSeq";
-import { emptyProcedureInputPreview } from "./previewProcedureInput";
-import { SeenUpdates } from "./SeenUpdates";
+import { coveredDocumentSeq, coveredSeq, emptyProcedureInputPreview, SeenUpdates } from "./utils";
 
 const emptyCursor = (): StorageHistoryCursor => ({ baseRecorded: false, seq: 0 });
 
@@ -130,6 +129,34 @@ export class StorageEdits<T extends IODefs = IODefs> {
         }
     }
 
+    /**
+     * Flush admitted edits, then encode that document with the edit `seq` it
+     * covers. Same withhold rule as `capture`. Does not store a snapshot.
+     * Flush can accept rows, and delivery may then drop rows the stored
+     * snapshot already covers. An empty outbox uses the in-memory cursor.
+     * `open` reloads that cursor from persistence.
+     */
+    public async readState(doc: CrdtDocLike<any, any>): Promise<IOStorageState | null> {
+        for (;;) {
+            // oxlint-disable-next-line eslint/no-await-in-loop
+            await this._log.flush();
+
+            if (this._log.hasUnstamped()) return null;
+
+            const revision = this._revision;
+            // oxlint-disable-next-line eslint/no-await-in-loop
+            const rows = await this._persistence.listStorageEdits(this._room);
+
+            if (this._revision !== revision || this._log.hasUnstamped()) continue;
+
+            return {
+                encodedState: doc.getEncodedState(),
+                seq: coveredDocumentSeq(rows, doc, this._cursor.seq),
+                stateVector: doc.getStateVector(),
+            };
+        }
+    }
+
     public note(doc: CrdtDocLike<any, any>, notice?: string): void {
         const version = new Map(doc.readStateVersion(doc.getStateVector()));
         const admitted = this._reservations.takeCovered(version, (update) =>
@@ -214,9 +241,11 @@ export class StorageEdits<T extends IODefs = IODefs> {
         ];
 
         for (const update of restored) {
-            if (!update || containedUpdate(doc, update) !== false) continue;
+            if (!update) continue;
 
             try {
+                if (doc.containsUpdate(update)) continue;
+
                 doc.applyEncodedState({ update });
             } catch {
                 // The row stays. A later wake sends this same seq again.

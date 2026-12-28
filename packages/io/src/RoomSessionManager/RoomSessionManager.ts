@@ -29,6 +29,7 @@ import type {
 } from "../IORoom";
 import type {
     EventResolverPresence,
+    IOStorageState,
     LoadedStorage,
     RoomEffectFrame,
     RoomEffects,
@@ -178,19 +179,30 @@ export class RoomSessionManager<T extends IODefs = IODefs> {
             ? InferJson<T["treaty"]["storage"]> | null
             : null
     > {
-        return this._readStorageAfter(this._storageWrites) as Promise<
+        return this._readStorageAfter(this._storageWrites, () =>
+            this._room["~"].readStorageJson(),
+        ) as Promise<
             T["treaty"]["storage"] extends AbstractCrdtDocFactory<any, any, any, any>
                 ? InferJson<T["treaty"]["storage"]> | null
                 : null
         >;
     }
 
-    private _readStorageAfter(writes: Promise<void>): Promise<unknown> {
-        return this._room["~"]
-            .whenReady()
-            .then(() =>
-                writes.then(() => this._queue.run(() => this._room["~"].readStorageJson())),
-            );
+    /**
+     * The encoded document after storage writes that have already started.
+     * Call this from outside a write. Inside `prepare`, this waits for the write it is in and never finishes.
+     */
+    public readStorageState(): Promise<IOStorageState | null> {
+        return this._readStorageAfter(this._storageWrites, () =>
+            this._room["~"].readStorageState(),
+        );
+    }
+
+    private _readStorageAfter<TResult>(
+        writes: Promise<void>,
+        read: () => Promise<TResult>,
+    ): Promise<TResult> {
+        return this._room["~"].whenReady().then(() => writes.then(() => this._queue.run(read)));
     }
 
     public async register(
@@ -742,7 +754,10 @@ export class RoomSessionManager<T extends IODefs = IODefs> {
                         name,
                         data,
                         actor: this._toSnapshot(socket),
-                        getStorageJson: () => this._readStorageAfter(earlierWrites),
+                        getStorageJson: () =>
+                            this._readStorageAfter(earlierWrites, () =>
+                                this._room["~"].readStorageJson(),
+                            ),
                         waitForStorage: () => earlierWrites,
                     });
 

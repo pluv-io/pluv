@@ -20,10 +20,7 @@ import type { IODefs, IOLikeFromDefs } from "./IODefs";
 import type { PluvRouter } from "./PluvRouter";
 import { RoomStorage } from "./RoomStorage";
 import { StorageEdits } from "./StorageEdits";
-import {
-    emptyProcedureInputPreview,
-    previewProcedureInput,
-} from "./StorageEdits/previewProcedureInput";
+import { emptyProcedureInputPreview, previewProcedureInput } from "./StorageEdits/utils";
 import {
     StorageSnapshot,
     type SnapshotSaveResult,
@@ -40,6 +37,7 @@ import type {
     IORoomMessageEvent,
     IOStorageEditsEvent,
     IOStorageSnapshotEvent,
+    IOStorageState,
     IOUserConnectedEvent,
     IOUserDisconnectedEvent,
     PluvContext,
@@ -364,6 +362,7 @@ export class IORoom<T extends IODefs = IODefs>
             dropStorageUpdates: this._dropStorageUpdates.bind(this),
             queueStorageFrames: this._queueStorageFrames.bind(this),
             readStorageJson: this._readStorageJson.bind(this),
+            readStorageState: this._readStorageState.bind(this),
             storageDirty: () => this._snapshot.dirty || this._snapshot.hasPending,
             userConnected: this._userConnected.bind(this),
             whenReady: () => this._initialized,
@@ -841,6 +840,30 @@ export class IORoom<T extends IODefs = IODefs>
         const doc = await this._doc;
 
         return doc.toJson();
+    }
+
+    private async _readStorageState(): Promise<IOStorageState | null> {
+        if (!(await this._initialized)) return null;
+
+        const doc = await this._doc;
+
+        const state = this._edits
+            ? await this._edits.readState(doc)
+            : {
+                  encodedState: doc.getEncodedState(),
+                  seq: 0,
+                  stateVector: doc.getStateVector(),
+              };
+
+        if (!state) return null;
+
+        // Schema docs are not `isEmpty()` after init. An unused room still has
+        // no seed, no dirty snapshot, and no assigned edit `seq`.
+        if (!this._storage.storageSeeded && !this._snapshot.dirty && state.seq === 0) {
+            return null;
+        }
+
+        return state;
     }
 
     private get _initialized(): Promise<boolean> {

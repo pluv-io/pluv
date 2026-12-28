@@ -1,4 +1,4 @@
-import type { StorageEditRecord } from "../storageEditRecord";
+import type { StorageEditRecord } from "../../storageEditRecord";
 
 /**
  * Bytes queued for a `seq`, and bytes whose row is still stored. Forgetting a

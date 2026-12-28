@@ -241,6 +241,18 @@ export type StorageHistoryCursor = {
 };
 
 /**
+ * Live encoded document, its state vector, and the edit `seq` that document
+ * covers. `seq` is that covered edit cursor. `0` means the cursor has not
+ * moved. A room with no edit log still returns `0`. `null` from a storage
+ * read means the room is empty or a draft still has no `seq`.
+ */
+export type IOStorageState = {
+    encodedState: string;
+    seq: number;
+    stateVector: string;
+};
+
+/**
  * Truncated JSON preview of server-run procedure args. `value` is `null` when
  * this write has no preview. `isTooLarge` means nothing fit, or the source
  * args exceeded 64KB.
@@ -454,6 +466,14 @@ export interface IORoomInternal<T extends IODefs = IODefs> {
     dropStorageUpdates(frames: readonly RoomEffectFrame<T>[]): Promise<void>;
     queueStorageFrames(frames: readonly RoomEffectFrame<T>[]): void;
     readStorageJson(): Promise<unknown>;
+    /**
+     * On-demand storage read. Flushes admitted edits, then returns the encoded
+     * document, its state vector, and the edit `seq` that document covers.
+     * `null` means empty or withheld. `seq` is the covered edit cursor. `0`
+     * means that cursor has not moved. A room with no edit log still returns
+     * the encoded document, with `seq` 0. Does not write customer storage.
+     */
+    readStorageState(): Promise<IOStorageState | null>;
     storageDirty(): boolean | Promise<boolean>;
     userConnected(params: {
         id: string;

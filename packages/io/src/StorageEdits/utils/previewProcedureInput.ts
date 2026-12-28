@@ -8,8 +8,8 @@ import {
     STORAGE_EDIT_INPUT_MAX_SOURCE_BYTES,
     STORAGE_EDIT_INPUT_MAX_STRING_LENGTH,
     STORAGE_EDIT_INPUT_MAX_TOP_LEVEL_KEYS,
-} from "../constants";
-import type { IOStorageEditInput } from "../types";
+} from "../../constants";
+import type { IOStorageEditInput } from "../../types";
 
 const ELLIPSIS = "…";
 const PLACEHOLDER = "…";

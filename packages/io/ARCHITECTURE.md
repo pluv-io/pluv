@@ -86,21 +86,21 @@ Treaty storage `prepare` is the same shape: `{ $suspended: true }`, then `delive
 
 ## Who owns what
 
-| You need                                               | Look at                                                                                                |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Message handlers, document, pending storage sends      | `packages/io/src/IORoom.ts`                                                                            |
-| Sockets, queue, broadcast, snapshot timer, retries     | `packages/io/src/RoomSessionManager/RoomSessionManager.ts`                                             |
-| Room API for session manager or facet                  | `SessionRoom["~"]` in `packages/io/src/types.ts`                                                       |
-| One-at-a-time task queue                               | `packages/io/src/SerialQueue.ts` (`finish` steps off, then commits later)                              |
-| Ordering treaty storage commits                        | `packages/io/src/CommitGate.ts`                                                                        |
-| In-memory doc, pending client updates, seal/generation | `packages/io/src/StorageSnapshot.ts`                                                                   |
-| `onStorageEdits` batches                               | `packages/io/src/StorageEdits/StorageEdits.ts` and related files, including `previewProcedureInput.ts` |
-| `storageEdits.subscribe`                               | `packages/io/src/ServerStorageEdits.ts`                                                                |
-| Hosted RPC wrapper                                     | `packages/platform/src/RoomFacet.ts`                                                                   |
-| DO and facet wiring                                    | `packages/cli/src/room/supervisor.ts`, `packages/platform/src/loadUserFacet.ts`                        |
-| Cloudflare persistence and hibernation                 | `packages/platform-cloudflare/src/CloudflarePlatform.ts`                                               |
-| Node `ws`                                              | `packages/platform-node/src/NodePlatform.ts`, `packages/platform-node/src/NodeWebSocket.ts`            |
-| Built-in `$` wire protocol                             | `packages/io/src/createSessionRouter.ts`, `packages/io/src/createStorageRouter.ts`                     |
+| You need                                               | Look at                                                                                               |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Message handlers, document, pending storage sends      | `packages/io/src/IORoom.ts`                                                                           |
+| Sockets, queue, broadcast, snapshot timer, retries     | `packages/io/src/RoomSessionManager/RoomSessionManager.ts`                                            |
+| Room API for session manager or facet                  | `SessionRoom["~"]` in `packages/io/src/types.ts`                                                      |
+| One-at-a-time task queue                               | `packages/io/src/SerialQueue.ts` (`finish` steps off, then commits later)                             |
+| Ordering treaty storage commits                        | `packages/io/src/CommitGate.ts`                                                                       |
+| In-memory doc, pending client updates, seal/generation | `packages/io/src/StorageSnapshot.ts`                                                                  |
+| `onStorageEdits` batches                               | `packages/io/src/StorageEdits/StorageEdits.ts`. Helpers live in `packages/io/src/StorageEdits/utils/` |
+| `storageEdits.subscribe`                               | `packages/io/src/ServerStorageEdits.ts`                                                               |
+| Hosted RPC wrapper                                     | `packages/platform/src/RoomFacet.ts`                                                                  |
+| DO and facet wiring                                    | `packages/cli/src/room/supervisor.ts`, `packages/platform/src/loadUserFacet.ts`                       |
+| Cloudflare persistence and hibernation                 | `packages/platform-cloudflare/src/CloudflarePlatform.ts`                                              |
+| Node `ws`                                              | `packages/platform-node/src/NodePlatform.ts`, `packages/platform-node/src/NodeWebSocket.ts`           |
+| Built-in `$` wire protocol                             | `packages/io/src/createSessionRouter.ts`, `packages/io/src/createStorageRouter.ts`                    |
 
 Session `$` events (presence, ping, list users) are routed in the session manager. Storage and user-defined events go through `IORoom._message`.
 
@@ -163,12 +163,13 @@ Retries (`procedureReplay` in `RoomFacet`, `_unsent` on the session manager) rep
 
 These names get mixed up a lot.
 
-| Name                | Who runs it                                                | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Snapshot loop       | `RoomSessionManager` (`_snapshotUntilClean`, ~1s debounce) | Writes the full document to platform persistence (DO storage, etc.) and may flush pending `$storageUpdated` to clients                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `StorageSnapshot`   | `IORoom`                                                   | In-memory document and pending client updates. No wall-clock timer of its own.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `onStorageSnapshot` | Your listener                                              | Your app copying the document to your database. Not the same as the core snapshot pipeline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `onStorageEdits`    | `StorageEdits`                                             | At-least-once when a listener is set. The app sets it on `io.server()`. Another listener may also call `server.storageEdits.subscribe` before `createRoom`. Each edit stays until every subscriber returns and a stored snapshot contains that change. The same `seq` can arrive again and is never reused for a different change. A room with no `onStorageEdits` listener and no subscriber writes no rows, and a later wake with no listener deletes rows left behind. The windows below are where a `seq` and an in-memory draft end up after a throw, a wake, or a new process. |
+| Name                | Who runs it                                                | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Snapshot loop       | `RoomSessionManager` (`_snapshotUntilClean`, ~1s debounce) | Writes the full document to platform persistence (DO storage, etc.) and may flush pending `$storageUpdated` to clients                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `StorageSnapshot`   | `IORoom`                                                   | In-memory document and pending client updates. No wall-clock timer of its own.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `onStorageSnapshot` | Your listener                                              | Your app copying the document to your database. Not the same as the core snapshot pipeline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `onStorageEdits`    | `StorageEdits`                                             | At-least-once when a listener is set. The app sets it on `io.server()`. Another listener may also call `server.storageEdits.subscribe` before `createRoom`. Each edit stays until every subscriber returns and a stored snapshot contains that change. The same `seq` can arrive again and is never reused for a different change. A room with no `onStorageEdits` listener and no subscriber writes no rows, and a later wake with no listener deletes rows left behind. The windows below are where a `seq` and an in-memory draft end up after a throw, a wake, or a new process.                                                          |
+| `readStorageState`  | `RoomSessionManager`                                       | On-demand host read. Waits on `_storageWrites`, then runs on `SerialQueue`. Flushes admitted edits, then returns `encodedState`, `stateVector`, and the edit `seq` that document covers. `seq` is that covered edit cursor. `0` means the cursor has not moved. A room with no edit log still returns the encoded document, with `seq` 0. `null` means the room is empty or a draft still has no `seq`. Does not write customer storage or call `onStorageSnapshot`. Flush can deliver, and delivery may drop rows the stored snapshot already covers. Hosted rooms call the same session-manager method, which forwards through `RoomFacet`. |
 
 `seq` only orders these rows. It is not a CRDT clock. The snapshot is the full document. It does not stand in for a change this listener has not been given.
 
@@ -193,6 +194,7 @@ An update that arrives before the changes it depends on is reported only after t
 Easy to misread as a bug:
 
 - `coveredSeq` deletes a prefix only. One accepted row the document cannot decode stops the walk. Later edits are still sent, and they stay stored, including one the snapshot already contains.
+- `readStorageState` walks remaining rows by document coverage, not by listener acceptance. An unaccepted row the document already contains is still covered. Remaining outbox rows can start after a prefix the snapshot already deleted. An empty outbox covers the last assigned `seq`.
 - An accepted base is deleted when nothing has been snapshotted. The next wake calls `getInitialStorage` again. That call is assumed to return the same bytes.
 - A failed open that records nothing leaves `seq` at 0. A later `getInitialStorage` of `null` can take a client seed as `seq` 1.
 - Loro `containsUpdate` compares oplog clocks to the import blob's end version. An empty update, and an import blob with an empty end version, count as contained. Yjs `containsUpdate` is a structural check.
@@ -219,17 +221,18 @@ For treaty storage, `LoadedStorage.generation` is captured when `prepare` starts
 
 ## Where to start in the code
 
-| You are changing                      | Start here                                                                                                        |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Send order or dropping storage frames | `RoomSessionManager._applyEffects`, `_writeFrames`                                                                |
-| A user-defined event                  | `IORoom._message`, `PluvRouter`                                                                                   |
-| Join or register                      | `RoomSessionManager.register`, `IORoom._register`, `_initializeStorage`                                           |
-| Treaty storage prepare or commit      | `IORoom._applyStorageProcedure`, `_commitLoadedStorage`; `CommitGate` in session manager `__experimental_storage` |
-| Task order or prepared commit order   | `SerialQueue`, `CommitGate`, `RoomSessionManager._invokeStorageProcedureForSocket`, `RoomFacet` storage apply     |
-| Pending storage list                  | `IORoom._queueStorageFrames`, `_dropStorageUpdates`, `_releaseStorage`, `flushSnapshot`                           |
-| Hosted suspend and deliver later      | `RoomFacet`, `RoomDelivery` and `StorageProcedureDelivery` in `supervisor.ts`                                     |
-| A new built-in `$` event              | `createSessionRouter` or `createStorageRouter`, then `packages/client/src/PluvRoom.ts`                            |
-| Host treaty invoke                    | `createHostTreatyProcedureProxy.ts`, `__experimental_storage`, `__experimental_presence`                          |
+| You are changing                      | Start here                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Send order or dropping storage frames | `RoomSessionManager._applyEffects`, `_writeFrames`                                                                        |
+| A user-defined event                  | `IORoom._message`, `PluvRouter`                                                                                           |
+| Join or register                      | `RoomSessionManager.register`, `IORoom._register`, `_initializeStorage`                                                   |
+| Treaty storage prepare or commit      | `IORoom._applyStorageProcedure`, `_commitLoadedStorage`; `CommitGate` in session manager `__experimental_storage`         |
+| Task order or prepared commit order   | `SerialQueue`, `CommitGate`, `RoomSessionManager._invokeStorageProcedureForSocket`, `RoomFacet` storage apply             |
+| Pending storage list                  | `IORoom._queueStorageFrames`, `_dropStorageUpdates`, `_releaseStorage`, `flushSnapshot`                                   |
+| Storage state read                    | `RoomSessionManager.readStorageState`, `IORoom._readStorageState`, `StorageEdits.readState`, `RoomFacet.readStorageState` |
+| Hosted suspend and deliver later      | `RoomFacet`, `RoomDelivery` and `StorageProcedureDelivery` in `supervisor.ts`                                             |
+| A new built-in `$` event              | `createSessionRouter` or `createStorageRouter`, then `packages/client/src/PluvRoom.ts`                                    |
+| Host treaty invoke                    | `createHostTreatyProcedureProxy.ts`, `__experimental_storage`, `__experimental_presence`                                  |
 
 ## Built-in wire events (`$…`)
 
@@ -294,4 +297,5 @@ Names starting with `$` are protocol, not app events. They are defined in `creat
 - Apps use `createIO`, `PluvServer`, `manageSessions`, `PluvRouter`, `PluvProcedure`.
 - Call `server.storageEdits.subscribe` before `createRoom` to receive the same `onStorageEdits` stream.
 - The session manager and facet should only call `room["~"]`, not private `IORoom` methods.
+- A host that wants the live encoded document asks `sessions.readStorageState()`. That read is not `onStorageSnapshot` and not a second `onStorageEdits` stream.
 - Tests and unstable helpers: `__internal` in `packages/io/src/internal.ts` (no semver guarantee).
