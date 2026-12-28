@@ -4,6 +4,6 @@
 "pluv": minor
 ---
 
-A host can now read the live encoded document, its state vector, and the edit `seq` that document covers.
+Added `sessions.readStorageState()`.
 
-The read flushes admitted storage edits first. It returns nothing when the room is empty or a change still has no `seq`. It does not write the customer's snapshot.
+Use this when your server needs the current storage of a running room. It returns the encoded document, which you can save and later pass to `getInitialStorage`, plus the state vector and the edit `seq` that document covers. The room does not write a snapshot for this call.
