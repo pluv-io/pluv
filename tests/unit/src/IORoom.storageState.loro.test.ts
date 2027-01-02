@@ -82,9 +82,9 @@ describe("IORoom storage state for Loro", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const ioRoom = server.createRoom("storage-state-loro");
         const room = manageSessions(ioRoom);
@@ -107,9 +107,9 @@ describe("IORoom storage state for Loro", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const ioRoom = server.createRoom("storage-state-loro-replay");
         const room = manageSessions(ioRoom);
@@ -137,8 +137,8 @@ describe("IORoom storage state for Loro", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const ioRoom = server.createRoom("storage-state-loro-empty");
         const room = manageSessions(ioRoom);
 
@@ -155,8 +155,8 @@ describe("IORoom storage state for Loro", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const roomId = "storage-state-loro-after-snapshot";
         const ioRoom = server.createRoom(roomId);
         const room = manageSessions(ioRoom);

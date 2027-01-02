@@ -64,9 +64,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => saved,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-base-retry";
         const first = manageSessions(server.createRoom(roomId));
@@ -125,9 +125,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => saved,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-base-same-room";
         const room = manageSessions(server.createRoom(roomId));
@@ -185,9 +185,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => saved,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-base-landed";
         const room = manageSessions(server.createRoom(roomId));
@@ -235,13 +235,13 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => saved,
-            onStorageEdits: (event) => {
-                if (fail && event.changes.some((change) => change.kind === "base")) {
-                    throw new Error("base listener failed");
-                }
+        });
+        server.storageEdits.subscribe((event) => {
+            if (fail && event.changes.some((change) => change.kind === "base")) {
+                throw new Error("base listener failed");
+            }
 
-                batches.push([...event.changes]);
-            },
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-base-throw";
         const room = manageSessions(server.createRoom(roomId));
@@ -304,9 +304,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => initial,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-reseed";
         const room = manageSessions(server.createRoom(roomId));
@@ -340,15 +340,15 @@ describe("IORoom storage edit delivery", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                if (!thrown) {
-                    thrown = true;
-                    thrownUpdate = event.changes[0]?.update ?? "";
-                    throw new Error("listener failed");
-                }
+        });
+        server.storageEdits.subscribe((event) => {
+            if (!thrown) {
+                thrown = true;
+                thrownUpdate = event.changes[0]?.update ?? "";
+                throw new Error("listener failed");
+            }
 
-                batches.push([...event.changes]);
-            },
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-throw"));
         const socket = new TestSocket("session-1");
@@ -380,9 +380,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => {
-                throw new Error("listener failed");
-            },
+        });
+        server.storageEdits.subscribe(() => {
+            throw new Error("listener failed");
         });
         const roomId = "storage-edits-throw-snapshot";
         const room = manageSessions(server.createRoom(roomId));
@@ -431,9 +431,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-history-write"));
         const socket = new TestSocket("session-1");
@@ -489,8 +489,8 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const roomId = "storage-edits-close-history";
         const room = manageSessions(server.createRoom(roomId));
         const socket = new TestSocket("session-1");
@@ -536,9 +536,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-wake-unstamped";
         const room = manageSessions(server.createRoom(roomId));
@@ -587,9 +587,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-wake-landed";
         const room = manageSessions(server.createRoom(roomId));
@@ -630,11 +630,11 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                if (fail) throw new Error("listener failed");
+        });
+        server.storageEdits.subscribe((event) => {
+            if (fail) throw new Error("listener failed");
 
-                batches.push([...event.changes]);
-            },
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-redelivery";
         const room = manageSessions(server.createRoom(roomId));
@@ -696,9 +696,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-wake-stamped-parent";
         const room = manageSessions(server.createRoom(roomId));
@@ -750,9 +750,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-older-snapshot";
         const room = manageSessions(server.createRoom(roomId));
@@ -827,14 +827,14 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                if (!applyOnDeliver) return;
+        });
+        server.storageEdits.subscribe((event) => {
+            if (!applyOnDeliver) return;
 
-                const update = event.changes.find((change) => change.kind === "edit")?.update;
-                const doc = docs.at(-1);
+            const update = event.changes.find((change) => change.kind === "edit")?.update;
+            const doc = docs.at(-1);
 
-                if (update && doc) doc.applyEncodedState({ update });
-            },
+            if (update && doc) doc.applyEncodedState({ update });
         });
         const roomId = "storage-edits-settle-live-doc";
         const room = manageSessions(server.createRoom(roomId));
@@ -893,6 +893,7 @@ describe("IORoom storage edit delivery", () => {
         await persistence.appendStorageEdits(roomId, { baseRecorded: false, seq: 2 }, [
             {
                 accepted: true,
+                down: "",
                 input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
                 kind: "edit",
                 operator: null,
@@ -905,6 +906,7 @@ describe("IORoom storage edit delivery", () => {
             },
             {
                 accepted: true,
+                down: "",
                 input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
                 kind: "edit",
                 operator: null,
@@ -923,9 +925,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom(roomId));
 
@@ -979,14 +981,14 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                if (!stampFailed) {
-                    heard.resolve();
-                    throw new Error("listener failed");
-                }
+        });
+        server.storageEdits.subscribe((event) => {
+            if (!stampFailed) {
+                heard.resolve();
+                throw new Error("listener failed");
+            }
 
-                batches.push([...event.changes]);
-            },
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-deliver-stamped"));
         const socket = new TestSocket("session-1");
@@ -1032,9 +1034,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-accepted-restart";
         const room = manageSessions(server.createRoom(roomId));
@@ -1077,11 +1079,11 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                if (fail) throw new Error("edit failed");
+        });
+        server.storageEdits.subscribe((event) => {
+            if (fail) throw new Error("edit failed");
 
-                batches.push([...event.changes]);
-            },
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-unaccepted-restart";
         const room = manageSessions(server.createRoom(roomId));
@@ -1124,13 +1126,13 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                if (fail && event.changes.some((change) => change.kind === "edit")) {
-                    throw new Error("edit listener failed");
-                }
+        });
+        server.storageEdits.subscribe((event) => {
+            if (fail && event.changes.some((change) => change.kind === "edit")) {
+                throw new Error("edit listener failed");
+            }
 
-                batches.push([...event.changes]);
-            },
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-replay-throw";
         const room = manageSessions(server.createRoom(roomId));
@@ -1176,9 +1178,9 @@ describe("IORoom storage edit delivery", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-drop-after-snapshot";
         const room = manageSessions(server.createRoom(roomId));
@@ -1273,9 +1275,9 @@ describe("IORoom storage edit delivery", () => {
             });
             const server = io.server({
                 getInitialStorage: () => null,
-                onStorageEdits: (event) => {
-                    batches.push([...event.changes]);
-                },
+            });
+            server.storageEdits.subscribe((event) => {
+                batches.push([...event.changes]);
             });
             const room = manageSessions(server.createRoom("storage-edits-list-race"));
             const socket = new TestSocket("session-1");

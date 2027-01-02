@@ -1,3 +1,4 @@
+import { json } from "@pluv/crdt/schema";
 import { y } from "@pluv/crdt-yjs/schema";
 import { manageSessions } from "@pluv/io";
 import { createTreaty } from "@pluv/treaty";
@@ -130,9 +131,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty: preparedTreaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-prepare"));
         const socket = new TestSocket("session-1");
@@ -168,9 +169,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-order"));
         const socket = new TestSocket("session-1");
@@ -197,9 +198,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-partial"));
         const socket = new TestSocket("session-1");
@@ -246,9 +247,9 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-partial-destroy"));
         const socket = new TestSocket("session-1");
@@ -296,11 +297,11 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                if (fail) throw new Error("edit failed");
+        });
+        server.storageEdits.subscribe((event) => {
+            if (fail) throw new Error("edit failed");
 
-                batches.push([...event.changes]);
-            },
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-over-size";
         const room = manageSessions(server.createRoom(roomId));
@@ -355,9 +356,9 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-cap"));
         const socket = new TestSocket("session-1");
@@ -392,9 +393,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-malformed"));
         const socket = new TestSocket("session-1");
@@ -427,9 +428,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-duplicate"));
         const socket = new TestSocket("session-1");
@@ -459,9 +460,9 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-contained-retry";
         const room = manageSessions(server.createRoom(roomId));
@@ -490,9 +491,6 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
             router: io.router({
                 write: io.procedure.broadcast(async (_input, { doc }) => {
                     await gate.promise;
@@ -501,6 +499,9 @@ describe("IORoom storage edits", () => {
                     return {};
                 }),
             }),
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-await"));
         const socket = new TestSocket("session-1");
@@ -527,9 +528,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-destroy"));
         const socket = new TestSocket("session-1");
@@ -573,9 +574,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty: local.router({ deleteMessage }) });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-array-delete"));
         const socket = new TestSocket("session-1");
@@ -610,9 +611,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty: local.router({ deleteCharacter }) });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-text-delete"));
         const socket = new TestSocket("session-1");
@@ -648,9 +649,9 @@ describe("IORoom storage edits", () => {
             onRoomDestroyed: () => {
                 destroyed = true;
             },
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-generation"));
         const socket = new TestSocket("session-1");
@@ -682,9 +683,9 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => saved,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const first = manageSessions(server.createRoom("storage-edits-base"));
         const socket = new TestSocket("session-1");
@@ -736,9 +737,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-empty"));
         const socket = new TestSocket("session-1");
@@ -775,9 +776,9 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-empty-wake";
         const first = manageSessions(server.createRoom(roomId));
@@ -824,9 +825,9 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => initial,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-empty-then-stored";
         const first = manageSessions(server.createRoom(roomId));
@@ -854,9 +855,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-clocks"));
         const socket = new TestSocket("session-1");
@@ -887,9 +888,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-input"));
         const socket = new TestSocket("session-1");
@@ -920,9 +921,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-input-invoke"));
         const socket = new TestSocket("session-1");
@@ -953,18 +954,18 @@ describe("IORoom storage edits", () => {
         let fail = true;
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                if (
-                    fail &&
-                    event.changes.some(
-                        (change) => change.kind === "edit" && change.procedure === "addMessage",
-                    )
-                ) {
-                    throw new Error("listener failed");
-                }
+        });
+        server.storageEdits.subscribe((event) => {
+            if (
+                fail &&
+                event.changes.some(
+                    (change) => change.kind === "edit" && change.procedure === "addMessage",
+                )
+            ) {
+                throw new Error("listener failed");
+            }
 
-                batches.push([...event.changes]);
-            },
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-input-wake";
         const room = manageSessions(server.createRoom(roomId));
@@ -1004,9 +1005,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty: blobTreaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-input-large"));
         const socket = new TestSocket("session-1");
@@ -1050,9 +1051,9 @@ describe("IORoom storage edits", () => {
         const io = createAuthorizedIO({ treaty: circularTreaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-input-fail"));
         const socket = new TestSocket("session-1");
@@ -1077,6 +1078,7 @@ describe("IORoom storage edits", () => {
         await persistence.appendStorageEdits(roomId, { baseRecorded: false, seq: 1 }, [
             {
                 accepted: false,
+                down: "",
                 input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
                 kind: "edit",
                 operator: null,
@@ -1124,10 +1126,10 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: async (event) => {
-                batches.push([...event.changes]);
-                await gate.promise;
-            },
+        });
+        server.storageEdits.subscribe(async (event) => {
+            batches.push([...event.changes]);
+            await gate.promise;
         });
         const roomId = "storage-edits-hold-listener";
         const room = manageSessions(server.createRoom(roomId));
@@ -1171,9 +1173,9 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => saved,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-drop-base";
         const first = manageSessions(server.createRoom(roomId));
@@ -1228,9 +1230,9 @@ describe("IORoom storage edits", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-seen-update";
         const room = manageSessions(server.createRoom(roomId));
@@ -1276,5 +1278,454 @@ describe("IORoom storage edits", () => {
             { accepted: true, seq: 2 },
         ]);
         errors.mockRestore();
+    });
+
+    it("omits down unless the subscriber asks for it", async () => {
+        const batches: Edit[][] = [];
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const persistence = new TestPersistence();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
+            throw new Error("keep the stored row");
+        });
+        const roomId = "storage-edits-no-down";
+        const room = manageSessions(server.createRoom(roomId));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "hello" });
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.kind === "edit");
+        const stored = (await persistence.listStorageEdits(roomId)).find(
+            (row) => row.kind === "edit",
+        );
+
+        expect(edit?.update).toEqual(expect.any(String));
+        expect(edit).not.toHaveProperty("down");
+        expect(stored?.down).toBeNull();
+        errors.mockRestore();
+    });
+
+    it("redelivers a stored down when the subscriber omits down", async () => {
+        const batches: Edit[][] = [];
+        const persistence = new TestPersistence();
+        const update = incremental((doc) => {
+            doc.getArray("messages").push(["kept"]);
+        });
+        const roomId = "storage-edits-stored-down";
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+
+        await persistence.appendStorageEdits(roomId, { baseRecorded: true, seq: 2 }, [
+            {
+                accepted: false,
+                down: "back",
+                input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
+                kind: "edit",
+                operator: null,
+                procedure: "addMessage",
+                seq: 2,
+                stateVector: null,
+                update,
+                user: null,
+                version: endClocks(update),
+            },
+        ]);
+        await persistence.setStorageState(roomId, savedDocument());
+
+        const server = io.server({
+            getInitialStorage: () => savedDocument(),
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
+        });
+        const room = manageSessions(server.createRoom(roomId));
+
+        await registerAuthorized(room, new TestSocket("session-1"), { io });
+
+        expect(batches.flat().find((change) => change.kind === "edit")?.down).toBe("back");
+    });
+
+    it("puts a compensating down on every edit and restores one write", async () => {
+        const batches: Edit[][] = [];
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const room = manageSessions(server.createRoom("storage-edits-down"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "hello" });
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.kind === "edit");
+        const doc = new YDoc();
+
+        expect(edit?.down).toEqual(expect.any(String));
+        expect(edit?.down?.length).toBeGreaterThan(0);
+
+        applyUpdate(doc, Buffer.from(edit?.update ?? "", "base64"));
+        applyUpdate(doc, Buffer.from(edit?.down ?? "", "base64"));
+
+        expect(doc.getArray("messages").toJSON()).toEqual([]);
+        doc.destroy();
+    });
+
+    it("restores a deleted message from down", async () => {
+        const batches: Edit[][] = [];
+        const seed = incremental((doc) => {
+            doc.getArray("messages").push(["gone"]);
+        });
+        const local = createTreaty({ user: testAuthorizeUser, presence, storage });
+        const deleteMessage = local.procedure.storage
+            .input(z.object({}))
+            .resolve((_input, { storage: docStorage }) => {
+                docStorage.messages.delete(0, 1);
+            });
+        const io = createAuthorizedIO({ treaty: local.router({ deleteMessage }) });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const room = manageSessions(server.createRoom("storage-edits-down-delete"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket, seed);
+        await room.__experimental_storage({ senderId: socket.id }).deleteMessage({});
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.procedure === "deleteMessage");
+        const doc = new YDoc();
+
+        applyUpdate(doc, Buffer.from(seed, "base64"));
+        applyUpdate(doc, Buffer.from(edit?.update ?? "", "base64"));
+        applyUpdate(doc, Buffer.from(edit?.down ?? "", "base64"));
+
+        expect(doc.getArray("messages").toJSON()).toEqual(["gone"]);
+        doc.destroy();
+    });
+
+    it("restores a deleted map key from down", async () => {
+        const batches: Edit[][] = [];
+        const mapStorage = y.schema({
+            meta: y.yMap(json.string()),
+        });
+        const local = createTreaty({ user: testAuthorizeUser, presence, storage: mapStorage });
+        const putTitle = local.procedure.storage
+            .input(z.object({ title: z.string() }))
+            .resolve(({ title }, { storage: docStorage }) => {
+                docStorage.meta.set("title", title);
+            });
+        const deleteTitle = local.procedure.storage
+            .input(z.object({}))
+            .resolve((_input, { storage: docStorage }) => {
+                docStorage.meta.delete("title");
+            });
+        const io = createAuthorizedIO({ treaty: local.router({ deleteTitle, putTitle }) });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const room = manageSessions(server.createRoom("storage-edits-down-map"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).putTitle({ title: "hello" });
+        await room.__experimental_storage({ senderId: socket.id }).deleteTitle({});
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.procedure === "deleteTitle");
+        const seeded = batches.flat().find((change) => change.procedure === "putTitle");
+        const doc = new YDoc();
+
+        applyUpdate(doc, Buffer.from(seeded?.update ?? "", "base64"));
+        applyUpdate(doc, Buffer.from(edit?.update ?? "", "base64"));
+        applyUpdate(doc, Buffer.from(edit?.down ?? "", "base64"));
+
+        expect(doc.getMap("meta").toJSON()).toEqual({ title: "hello" });
+        doc.destroy();
+    });
+
+    it("repeats the same down when a seq is sent again", async () => {
+        const batches: Edit[][] = [];
+        const persistence = new TestPersistence();
+        let fail = true;
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                if (fail && event.changes.some((change) => change.kind === "edit")) {
+                    throw new Error("edit listener failed");
+                }
+
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const roomId = "storage-edits-down-replay";
+        const room = manageSessions(server.createRoom(roomId));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).addMessage({ text: "first" });
+        await waitForStorageSnapshot();
+
+        const stored = (await persistence.listStorageEdits(roomId)).find(
+            (row) => row.kind === "edit",
+        );
+
+        await room.evictAll();
+
+        fail = false;
+
+        const restarted = manageSessions(server.createRoom(roomId));
+
+        await registerAuthorized(restarted, new TestSocket("session-2"), { io });
+
+        expect(stored?.down?.length).toBeGreaterThan(0);
+        expect(batches.flat().find((change) => change.kind === "edit")?.down).toBe(stored?.down);
+    });
+
+    it("emits a covered gap with a non-empty down", async () => {
+        const batches: Edit[][] = [];
+        const { earlier, rest } = partial();
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const room = manageSessions(server.createRoom("storage-edits-down-gap"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await send(room, socket, "$updateStorage", {
+            origin: null,
+            procedure: "addMessage",
+            update: rest,
+        });
+        await waitForStorageSnapshot();
+
+        expect(batches.flat()).toEqual([]);
+
+        await send(room, socket, "$updateStorage", {
+            origin: null,
+            procedure: "addMessage",
+            update: earlier,
+        });
+        await waitForStorageSnapshot();
+
+        const edits = batches.flat().filter((change) => change.kind === "edit");
+        const covered = edits.find((change) => change.update === rest);
+        const doc = new YDoc();
+
+        expect(edits.map((change) => change.update).toSorted()).toEqual([earlier, rest].toSorted());
+        expect(edits.every((change) => (change.down?.length ?? 0) > 0)).toBe(true);
+
+        applyUpdate(doc, Buffer.from(earlier, "base64"));
+        applyUpdate(doc, Buffer.from(rest, "base64"));
+        applyUpdate(doc, Buffer.from(covered?.down ?? "", "base64"));
+
+        expect(doc.getArray("messages").toJSON()).toEqual(["first"]);
+        doc.destroy();
+    });
+
+    it("emits a queued reservation later with down", async () => {
+        const batches: Edit[][] = [];
+        const { first, second } = pair();
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const room = manageSessions(server.createRoom("storage-edits-down-queued"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await send(room, socket, "$updateStorage", { origin: null, update: second });
+        await waitForStorageSnapshot();
+
+        expect(batches.flat()).toEqual([]);
+
+        await send(room, socket, "$updateStorage", {
+            origin: null,
+            procedure: "addMessage",
+            update: first,
+        });
+        await waitForStorageSnapshot();
+
+        const edits = batches.flat().filter((change) => change.kind === "edit");
+
+        expect(edits.map((change) => change.update)).toEqual([first, second]);
+        expect(edits.every((change) => (change.down?.length ?? 0) > 0)).toBe(true);
+    });
+
+    it("lets the next admitted edit invert after a dropped update lands", async () => {
+        const batches: Edit[][] = [];
+        const { first, second, third } = pendingChain();
+        const cap = Math.max(first.length, second.length, third.length);
+        const io = createAuthorizedIO({
+            limits: { storageMaxSize: cap },
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const room = manageSessions(server.createRoom("storage-edits-down-dropped"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await send(room, socket, "$updateStorage", { origin: null, update: second });
+        await send(room, socket, "$updateStorage", { origin: null, update: third });
+        await send(room, socket, "$updateStorage", {
+            origin: null,
+            procedure: "addMessage",
+            update: first,
+        });
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.update === third);
+        const doc = new YDoc();
+
+        applyUpdate(doc, Buffer.from(first, "base64"));
+        applyUpdate(doc, Buffer.from(second, "base64"));
+        applyUpdate(doc, Buffer.from(third, "base64"));
+        applyUpdate(doc, Buffer.from(edit?.down ?? "", "base64"));
+
+        expect(doc.getArray("messages").toJSON()).toEqual(["one", "two"]);
+        doc.destroy();
+    });
+
+    it("lets the next admitted edit invert after an oversized update lands", async () => {
+        const batches: Edit[][] = [];
+        const large = incremental((doc) => {
+            doc.getArray("messages").push(["a", "b", "c", "d", "e", "f", "g", "h"]);
+        });
+        const small = incremental((doc) => {
+            doc.getArray("messages").push(["later"]);
+        });
+        const io = createAuthorizedIO({
+            limits: { storageMaxSize: small.length },
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const room = manageSessions(server.createRoom("storage-edits-down-oversize"));
+        const socket = new TestSocket("session-1");
+
+        expect(large.length).toBeGreaterThan(small.length);
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await send(room, socket, "$updateStorage", { origin: null, update: large });
+        await send(room, socket, "$updateStorage", { origin: null, update: small });
+        await waitForStorageSnapshot();
+
+        const edits = batches.flat().filter((change) => change.kind === "edit");
+        const edit = edits.find((change) => change.update === small);
+        const doc = new YDoc();
+
+        expect(edits.map((change) => change.update)).toEqual([small]);
+
+        applyUpdate(doc, Buffer.from(large, "base64"));
+        applyUpdate(doc, Buffer.from(small, "base64"));
+        applyUpdate(doc, Buffer.from(edit?.down ?? "", "base64"));
+
+        expect(doc.getArray("messages").toJSON()).toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
+        doc.destroy();
+    });
+
+    it("keeps a left-out fragment in the document with no edit record", async () => {
+        const batches: Edit[][] = [];
+        const { rest } = partial();
+        const persistence = new TestPersistence();
+        const io = createAuthorizedIO({
+            platform: () => new TestPlatform({ persistence }),
+            treaty,
+        });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
+        });
+        const roomId = "storage-edits-down-fragment";
+        const room = manageSessions(server.createRoom(roomId));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await send(room, socket, "$updateStorage", {
+            origin: null,
+            procedure: "addMessage",
+            update: rest,
+        });
+        await room.evictAll();
+
+        expect(batches.flat()).toEqual([]);
+        expect(messagesFrom([(await persistence.getStorageState(roomId)) ?? ""])).toEqual(["peer"]);
+        await expect(persistence.listStorageEdits(roomId)).resolves.toEqual([]);
     });
 });

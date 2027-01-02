@@ -1,5 +1,5 @@
 import type { AbstractCrdtDocFactory } from "@pluv/crdt";
-import type { CrdtDocLike } from "@pluv/types";
+import type { CrdtDocFactoryEmptyOptions, CrdtDocLike } from "@pluv/types";
 import type { IODefs } from "./IODefs";
 import type { GetInitialStorageFn } from "./types";
 
@@ -40,8 +40,8 @@ export class RoomStorage<T extends IODefs = IODefs> {
         return this._doc;
     }
 
-    public getEmptyDoc(): CrdtDocLike<any, any> {
-        return this._docFactory.getEmpty();
+    public getEmptyDoc(options?: CrdtDocFactoryEmptyOptions): CrdtDocLike<any, any> {
+        return this._docFactory.getEmpty(options);
     }
 
     public get storageSeeded(): boolean {

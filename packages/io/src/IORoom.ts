@@ -139,11 +139,16 @@ export interface IORoomListeners<T extends IODefs = IODefs> {
     onRoomDestroyed: (event: IORoomDestroyedEvent<T>) => void;
     onStorageDestroyed: (event: IORoomListenerEvent<T>) => void;
     onMessage: (event: IORoomMessageEvent<T>) => void;
-    onStorageEdits?: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
     onStorageSnapshot: (event: IOStorageSnapshotEvent<T>) => MaybePromise<void>;
     onUserConnected: (event: IOUserConnectedEvent<T>) => void;
     onUserDisconnected: (event: IOUserDisconnectedEvent<T>) => void;
 }
+
+/** Copied from `storageEdits.subscribe` when a room is created. */
+export type IORoomStorageEdits<T extends IODefs = IODefs> = {
+    down: boolean;
+    listener: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
+};
 
 export type IORoomConfig<T extends IODefs = IODefs> = Partial<IORoomListeners<T>> & {
     context: PluvContext<T["platform"], T["context"]>;
@@ -154,6 +159,7 @@ export type IORoomConfig<T extends IODefs = IODefs> = Partial<IORoomListeners<T>
     roomContext: InferRoomContextType<T["platform"]>;
     router: PluvRouter<T>;
     secret?: PluvIOSecret<T["platform"]>;
+    storageEdits?: IORoomStorageEdits<T>;
     treaty: T["treaty"];
 };
 
@@ -244,7 +250,6 @@ export class IORoom<T extends IODefs = IODefs>
             limits,
             onRoomDestroyed,
             onStorageDestroyed,
-            onStorageEdits,
             onStorageSnapshot,
             onMessage,
             onUserConnected,
@@ -253,6 +258,7 @@ export class IORoom<T extends IODefs = IODefs>
             roomContext,
             router,
             secret,
+            storageEdits,
             treaty,
         } = config as IORoomConfig<T> & { _meta?: any };
 
@@ -275,7 +281,7 @@ export class IORoom<T extends IODefs = IODefs>
             room: this.id,
         });
 
-        this._edits = onStorageEdits
+        this._edits = storageEdits
             ? new StorageEdits({
                   getContext: () => this._getContext(),
                   getDoc: () => this._doc,
@@ -284,8 +290,10 @@ export class IORoom<T extends IODefs = IODefs>
                   keepAlive: (promise) => {
                       this._platform.keepAlive(promise);
                   },
+                  createSidecar: () => this._storage.getEmptyDoc({ gc: false }),
+                  down: storageEdits.down,
                   maxBytes: this.limits.storageMaxSize ?? 0,
-                  onEdits: (event) => onStorageEdits(event),
+                  onEdits: (event) => storageEdits.listener(event),
                   persistence: this._platform.persistence,
                   room: this.id,
               })
@@ -765,6 +773,9 @@ export class IORoom<T extends IODefs = IODefs>
 
                 this._teardown = (async () => {
                     await this._edits?.flush();
+                    // Close drops unfinished reservations. Waiting down bytes
+                    // and landed left-out bytes stay, so the seal snapshot can
+                    // retry them.
                     this._edits?.clearReservations();
                     await this._snapshot.seal();
                     await this._edits?.flush();

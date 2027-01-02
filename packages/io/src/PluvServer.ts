@@ -20,7 +20,7 @@ import type {
 } from "./types";
 import { __PLUV_VERSION } from "./version";
 
-export type { StorageEditsSubscribe } from "./ServerStorageEdits";
+export type { StorageEditsSubscribe, StorageEditsSubscribeOptions } from "./ServerStorageEdits";
 
 export type InferIORoom<TServer extends PluvServer<any>> =
     TServer extends PluvServer<infer IDefs extends IODefs> ? IORoom<IDefs> : never;
@@ -61,7 +61,7 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
     private readonly _storageEdits: ServerStorageEdits<T>;
 
     /**
-     * Subscribe to `onStorageEdits`. Attach before `createRoom`.
+     * Subscribe to storage edits. Attach before `createRoom`.
      */
     public get storageEdits(): StorageEditsSubscribe<T> {
         return this._storageEdits;
@@ -134,19 +134,17 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
             onRoomDestroyed,
             onRoomMessage,
             onStorageDestroyed,
-            onStorageEdits,
             onStorageSnapshot,
             onUserConnected,
             onUserDisconnected,
         } = options as Partial<BasePluvIOListeners<T>>;
 
         this._onGetOperator = onGetOperator ?? null;
-        this._storageEdits = new ServerStorageEdits({ onStorageEdits });
+        this._storageEdits = new ServerStorageEdits();
         this._listeners = {
             onRoomDestroyed: (event) => onRoomDestroyed?.(event),
             onRoomMessage: (event) => onRoomMessage?.(event),
             onStorageDestroyed: (event) => onStorageDestroyed?.(event),
-            onStorageEdits: (event) => onStorageEdits?.(event),
             onStorageSnapshot: (event) => onStorageSnapshot?.(event),
             onUserConnected: (event) => onUserConnected?.(event),
             onUserDisconnected: (event) => onUserDisconnected?.(event),
@@ -196,7 +194,6 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
             onStorageSnapshot(event) {
                 return listeners.onStorageSnapshot(event);
             },
-            onStorageEdits: this._storageEdits.roomListener(),
             async onMessage(event) {
                 await Promise.resolve(listeners.onRoomMessage(event));
             },
@@ -207,6 +204,7 @@ export class PluvServer<T extends IODefs = IODefs> implements IOLike<IOLikeFromD
                 await Promise.resolve(listeners.onUserDisconnected(event));
             },
             secret: this._config.secret,
+            storageEdits: this._storageEdits.room(),
             treaty: this._config.treaty,
             platform,
             roomContext,

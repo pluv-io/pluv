@@ -25,6 +25,7 @@ export type Edit = {
         isTruncated?: boolean;
         value?: Record<string, unknown> | null;
     };
+    down?: string;
     kind: "base" | "edit";
     operator?: { id: string } | null;
     procedure?: string | null;

@@ -2,7 +2,11 @@ import type { CrdtDocLike, MaybePromise } from "@pluv/types";
 import type { AbstractPersistence } from "../AbstractPersistence";
 import type { IODefs } from "../IODefs";
 import { StorageChangeLog } from "../StorageChangeLog";
-import { StorageReservations } from "../StorageReservations";
+import {
+    StorageReservations,
+    type StorageEditDraftInput,
+    type StorageReservation,
+} from "../StorageReservations";
 import { storageEditRecord, type StorageEditRecord } from "../storageEditRecord";
 import type {
     IOStorageEdit,
@@ -11,6 +15,7 @@ import type {
     IOStorageState,
     StorageHistoryCursor,
 } from "../types";
+import { StorageEditDown } from "./StorageEditDown";
 import { coveredDocumentSeq, coveredSeq, emptyProcedureInputPreview, SeenUpdates } from "./utils";
 
 const emptyCursor = (): StorageHistoryCursor => ({ baseRecorded: false, seq: 0 });
@@ -29,6 +34,7 @@ export class StorageEdits<T extends IODefs = IODefs> {
     private _seen = new SeenUpdates();
     private _unsubscribe: (() => void) | null = null;
 
+    private readonly _down: StorageEditDown<T> | null;
     private readonly _getContext: () => Promise<T["context"]>;
     private readonly _getDoc: () => Promise<CrdtDocLike<any, any>>;
     private readonly _isSnapshotCurrent: () => boolean;
@@ -39,6 +45,9 @@ export class StorageEdits<T extends IODefs = IODefs> {
     private readonly _room: string;
 
     constructor(config: {
+        createSidecar: () => CrdtDocLike<any, any>;
+        /** When true, each admitted edit also stores a compensating `down` update. */
+        down?: boolean;
         getContext: () => Promise<T["context"]>;
         getDoc: () => Promise<CrdtDocLike<any, any>>;
         intervalMs: number;
@@ -50,6 +59,7 @@ export class StorageEdits<T extends IODefs = IODefs> {
         persistence: AbstractPersistence;
         room: string;
     }) {
+        this._down = config.down === true ? new StorageEditDown(config.createSidecar) : null;
         this._getContext = config.getContext;
         this._getDoc = config.getDoc;
         this._isSnapshotCurrent = config.isSnapshotCurrent;
@@ -68,6 +78,9 @@ export class StorageEdits<T extends IODefs = IODefs> {
         this.detach();
         this._log.reopen();
         this._paused = false;
+
+        this._down?.attach(doc.getEncodedState());
+
         this._unsubscribe = doc.subscribe((notice) => {
             if (!notice.update) return;
 
@@ -79,6 +92,10 @@ export class StorageEdits<T extends IODefs = IODefs> {
         });
     }
 
+    /**
+     * Drop waiting reservations. Close uses this before the seal snapshot.
+     * Down retry bytes stay on `StorageEditDown`.
+     */
     public clearReservations(): void {
         this._reservations.clear();
     }
@@ -87,6 +104,7 @@ export class StorageEdits<T extends IODefs = IODefs> {
         this._reservations.clear();
         this._unsubscribe?.();
         this._unsubscribe = null;
+        this._down?.detach();
         this._log.detach();
     }
 
@@ -105,6 +123,9 @@ export class StorageEdits<T extends IODefs = IODefs> {
         commit: () => Promise<void>;
         encoded: string;
     } | null> {
+        this._noteAdmitted(doc);
+        if (this._down?.waiting()) return null;
+
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop
             await this._log.flush();
@@ -137,6 +158,9 @@ export class StorageEdits<T extends IODefs = IODefs> {
      * `open` reloads that cursor from persistence.
      */
     public async readState(doc: CrdtDocLike<any, any>): Promise<IOStorageState | null> {
+        this._noteAdmitted(doc);
+        if (this._down?.waiting()) return null;
+
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop
             await this._log.flush();
@@ -157,48 +181,24 @@ export class StorageEdits<T extends IODefs = IODefs> {
         }
     }
 
+    /**
+     * Admit covered reservations and a document notice. When down is on,
+     * capture the compensating update before the draft is queued.
+     */
     public note(doc: CrdtDocLike<any, any>, notice?: string): void {
-        const version = new Map(doc.readStateVersion(doc.getStateVector()));
-        const admitted = this._reservations.takeCovered(version, (update) =>
-            doc.containsUpdate(update),
-        );
-        const edits: IOStorageEditDraft<T>[] = [];
+        const pending = this._admit(doc, notice);
 
-        for (const edit of admitted) {
-            if (this._seen.has(edit.update)) continue;
+        // Trim after admission so an apply that is about to land stays
+        // reportable. `trim` returns the waiting updates it dropped. When
+        // down is on, those bytes stay until they land.
+        for (const dropped of this._reservations.trim()) this._down?.leaveOut(dropped);
 
-            this._seen.hold(edit.update);
-            edits.push(edit);
+        if (!this._down) {
+            this._pushDrafts(pending.map((edit) => this._draft(edit)));
+            return;
         }
 
-        // A pending update is still a reservation. A notice already in the document,
-        // and not reserved, is an edit with no author. The same bytes as a
-        // reservation just admitted do not take another seq. A different update
-        // in this note does. The reserved paths call `note` with no notice.
-        if (
-            notice &&
-            !this._seen.has(notice) &&
-            !this._reservations.holds(notice) &&
-            doc.containsUpdate(notice)
-        ) {
-            this._seen.hold(notice);
-            edits.push({
-                input: emptyProcedureInputPreview(),
-                operator: null,
-                procedure: null,
-                update: notice,
-                user: null,
-                version: doc.readUpdateVersion(notice),
-            });
-        }
-
-        this._reservations.trim();
-
-        if (edits.length > 0) this._revision += 1;
-
-        if (!this._log.push(edits)) {
-            for (const edit of edits) this._seen.release(edit.update);
-        }
+        this._recordDown(this._down, doc, pending);
     }
 
     /**
@@ -262,6 +262,7 @@ export class StorageEdits<T extends IODefs = IODefs> {
 
     public reopen(): void {
         this._reservations.clear();
+        this._down?.clear();
         this._log.reopen();
     }
 
@@ -277,7 +278,10 @@ export class StorageEdits<T extends IODefs = IODefs> {
     ): void {
         if (!input.update || this._seen.has(input.update)) return;
 
-        this._reservations.add({
+        // `add` returns an update larger than the document limit. That update
+        // is left out of the queue. When down is on, those bytes stay until
+        // they land so a later inverse can still apply them.
+        const dropped = this._reservations.add({
             input: input.input ?? emptyProcedureInputPreview(),
             operator: input.operator,
             procedure: input.procedure,
@@ -285,6 +289,44 @@ export class StorageEdits<T extends IODefs = IODefs> {
             user: input.user,
             version: doc.readUpdateVersion(input.update),
         });
+
+        if (dropped) this._down?.leaveOut(dropped);
+    }
+
+    private _admit(doc: CrdtDocLike<any, any>, notice?: string): StorageReservation<T>[] {
+        const edits = this._takeAdmitted(doc);
+        const noticed = this._takeNotice(doc, notice);
+        const admitted = [...edits, ...(noticed ? [noticed] : [])];
+        const retrying =
+            this._down?.takePending(doc, admitted, (update) => this._seen.has(update)) ?? [];
+
+        for (const edit of retrying) this._seen.hold(edit.update);
+
+        return [...admitted, ...retrying];
+    }
+
+    private async _append(
+        cursor: StorageHistoryCursor,
+        records: readonly StorageEditRecord[],
+    ): Promise<void> {
+        try {
+            await this._persistence.appendStorageEdits(this._room, cursor, records);
+        } catch (error) {
+            try {
+                const stored = await this._persistence.listStorageEdits(this._room);
+                const landed = stored.filter((row) =>
+                    records.some(
+                        (record) => record.seq === row.seq && record.update === row.update,
+                    ),
+                );
+
+                this._seen.remember(landed);
+            } catch {
+                // Surface the failed append. A later open reads whatever landed.
+            }
+
+            throw error;
+        }
     }
 
     private async _deliver(
@@ -297,6 +339,19 @@ export class StorageEdits<T extends IODefs = IODefs> {
 
         await this._onEdits({ changes, context, room: this._room });
         await this._markAccepted(changes, doc);
+    }
+
+    private _draft(
+        edit: StorageEditDraftInput<T> | StorageReservation<T>,
+    ): StorageEditDraftInput<T> {
+        return {
+            input: edit.input,
+            operator: edit.operator,
+            procedure: edit.procedure,
+            update: edit.update,
+            user: edit.user,
+            version: edit.version,
+        };
     }
 
     private async _dropThrough(through: number): Promise<void> {
@@ -329,30 +384,6 @@ export class StorageEdits<T extends IODefs = IODefs> {
         await this._deliver([change], doc);
     }
 
-    private async _append(
-        cursor: StorageHistoryCursor,
-        records: readonly StorageEditRecord[],
-    ): Promise<void> {
-        try {
-            await this._persistence.appendStorageEdits(this._room, cursor, records);
-        } catch (error) {
-            try {
-                const stored = await this._persistence.listStorageEdits(this._room);
-                const landed = stored.filter((row) =>
-                    records.some(
-                        (record) => record.seq === row.seq && record.update === row.update,
-                    ),
-                );
-
-                this._seen.remember(landed);
-            } catch {
-                // Surface the failed append. A later open reads whatever landed.
-            }
-
-            throw error;
-        }
-    }
-
     private async _markAccepted(
         changes: readonly IOStorageEdit<T>[],
         doc?: CrdtDocLike<any, any>,
@@ -383,6 +414,56 @@ export class StorageEdits<T extends IODefs = IODefs> {
         const rows = await this._persistence.listStorageEdits(this._room);
 
         await this._dropThrough(coveredSeq(rows, current, true));
+    }
+
+    /**
+     * Admit covered updates. A failed down capture leaves those bytes waiting,
+     * so this retries `note` once before the snapshot is withheld.
+     */
+    private _noteAdmitted(doc: CrdtDocLike<any, any>): void {
+        this.note(doc);
+        if (this._down?.waiting()) this.note(doc);
+    }
+
+    private _pushDrafts(drafts: readonly StorageEditDraftInput<T>[]): void {
+        if (drafts.length === 0) return;
+
+        this._revision += 1;
+
+        if (!this._log.push(drafts)) {
+            for (const edit of drafts) this._seen.release(edit.update);
+        }
+    }
+
+    private _recordDown(
+        down: StorageEditDown<T>,
+        doc: CrdtDocLike<any, any>,
+        pending: readonly StorageReservation<T>[],
+    ): void {
+        const drafts = down.record(doc, pending, !this._reservations.waiting());
+
+        if (!drafts) {
+            for (const edit of pending) this._seen.release(edit.update);
+            return;
+        }
+
+        // Left-out bytes can land with no new edit. The second document still
+        // applied them.
+        if (drafts.length === 0) {
+            down.commit();
+            return;
+        }
+
+        this._revision += 1;
+
+        if (!this._log.push(drafts)) {
+            down.rollback();
+
+            for (const edit of pending) this._seen.release(edit.update);
+            return;
+        }
+
+        down.commit();
     }
 
     private async _settleOpen(doc: CrdtDocLike<any, any>): Promise<void> {
@@ -431,5 +512,49 @@ export class StorageEdits<T extends IODefs = IODefs> {
         this._seen.remember(records);
 
         return records.map((record) => storageEditRecord.from<T>(record));
+    }
+
+    private _takeAdmitted(doc: CrdtDocLike<any, any>): StorageReservation<T>[] {
+        const version = new Map(doc.readStateVersion(doc.getStateVector()));
+        const admitted = this._reservations.takeCovered(version, (update) =>
+            doc.containsUpdate(update),
+        );
+        const edits: StorageReservation<T>[] = [];
+
+        for (const edit of admitted) {
+            if (this._seen.has(edit.update)) continue;
+
+            this._seen.hold(edit.update);
+            edits.push(edit);
+        }
+
+        return edits;
+    }
+
+    private _takeNotice(doc: CrdtDocLike<any, any>, notice?: string): StorageReservation<T> | null {
+        // Record a notice only when the document already contains it and no
+        // reservation is holding those bytes. Matching reservation bytes do
+        // not take another seq. Reservation paths call `note` with no notice.
+        if (
+            !notice ||
+            this._seen.has(notice) ||
+            this._reservations.holds(notice) ||
+            this._down?.holds(notice) ||
+            !doc.containsUpdate(notice)
+        ) {
+            return null;
+        }
+
+        this._seen.hold(notice);
+
+        return {
+            input: emptyProcedureInputPreview(),
+            operator: null,
+            procedure: null,
+            seq: this._down ? this._reservations.nextSeq() : 0,
+            update: notice,
+            user: null,
+            version: doc.readUpdateVersion(notice),
+        };
     }
 }

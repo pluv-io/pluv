@@ -58,9 +58,9 @@ describe("IORoom storage state", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-state-admitted";
         const ioRoom = server.createRoom(roomId);
@@ -93,9 +93,9 @@ describe("IORoom storage state", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const ioRoom = server.createRoom("storage-state-replay");
         const room = manageSessions(ioRoom);
@@ -140,8 +140,8 @@ describe("IORoom storage state", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const ioRoom = server.createRoom("storage-state-unstamped");
         const room = manageSessions(ioRoom);
         const socket = new TestSocket("session-1");
@@ -158,8 +158,8 @@ describe("IORoom storage state", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const ioRoom = server.createRoom("storage-state-empty");
         const room = manageSessions(ioRoom);
 
@@ -197,11 +197,11 @@ describe("IORoom storage state", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
             onStorageSnapshot: ({ encodedState }) => {
                 if (encodedState) snapshots.push(encodedState);
             },
         });
+        server.storageEdits.subscribe(() => undefined);
         const ioRoom = server.createRoom("storage-state-readonly");
         const room = manageSessions(ioRoom);
         const socket = new TestSocket("session-1");
@@ -232,8 +232,8 @@ describe("IORoom storage state", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const roomId = "storage-state-outbox";
         const ioRoom = server.createRoom(roomId);
         const room = manageSessions(ioRoom);
@@ -259,8 +259,8 @@ describe("IORoom storage state", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const roomId = "storage-state-after-snapshot";
         const ioRoom = server.createRoom(roomId);
         const room = manageSessions(ioRoom);
@@ -284,8 +284,8 @@ describe("IORoom storage state", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const ioRoom = server.createRoom("storage-state-facet");
         const room = manageSessions(ioRoom);
         const socket = new TestSocket("session-1");
@@ -314,9 +314,9 @@ describe("IORoom storage state", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => {
-                throw new Error("listener failed");
-            },
+        });
+        server.storageEdits.subscribe(() => {
+            throw new Error("listener failed");
         });
         const roomId = "storage-state-throw";
         const ioRoom = server.createRoom(roomId);
@@ -376,8 +376,8 @@ describe("IORoom storage state", () => {
         const io = createAuthorizedIO({ treaty: preparedTreaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const ioRoom = server.createRoom("storage-state-prepare");
         const room = manageSessions(ioRoom);
         const socket = new TestSocket("session-1");
@@ -409,8 +409,8 @@ describe("IORoom storage state", () => {
         });
         const server = io.server({
             getInitialStorage: () => savedDocument(),
-            onStorageEdits: () => undefined,
         });
+        server.storageEdits.subscribe(() => undefined);
         const first = manageSessions(server.createRoom("storage-state-wake"));
         const socket = new TestSocket("session-1");
 

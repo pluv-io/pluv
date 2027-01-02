@@ -13,6 +13,7 @@ describe("storageEditRecord", () => {
         const row = storageEditRecord.read(
             JSON.stringify({
                 accepted: false,
+                down: "back",
                 kind: "edit",
                 operator: null,
                 procedure: "addMessage",
@@ -26,6 +27,7 @@ describe("storageEditRecord", () => {
 
         expect(row).toEqual({
             accepted: false,
+            down: "back",
             input: emptyInput,
             kind: "edit",
             operator: null,
@@ -37,6 +39,7 @@ describe("storageEditRecord", () => {
             version: [],
         });
         expect(storageEditRecord.from(row)).toEqual({
+            down: "back",
             input: emptyInput,
             kind: "edit",
             operator: null,
@@ -48,10 +51,30 @@ describe("storageEditRecord", () => {
         });
     });
 
+    it("reads an edit that omitted down", () => {
+        const row = storageEditRecord.read(
+            JSON.stringify({
+                accepted: false,
+                kind: "edit",
+                operator: null,
+                procedure: "addMessage",
+                seq: 1,
+                stateVector: null,
+                update: "one",
+                user: null,
+                version: [],
+            }),
+        );
+
+        expect(row.down).toBeNull();
+        expect(storageEditRecord.from(row)).not.toHaveProperty("down");
+    });
+
     it("keeps a stored procedure input preview", () => {
         const row = storageEditRecord.read(
             JSON.stringify({
                 accepted: true,
+                down: "back",
                 input: {
                     omittedKeys: ["blob"],
                     isTooLarge: false,
@@ -84,6 +107,7 @@ describe("storageEditRecord", () => {
             storageEditRecord.read(
                 JSON.stringify({
                     accepted: false,
+                    down: "back",
                     input: { text: "hello" },
                     kind: "edit",
                     operator: null,
@@ -106,6 +130,7 @@ describe("storageEditRecord", () => {
             value: { text: "hello" },
         };
         const change = {
+            down: "back",
             input,
             kind: "edit" as const,
             operator: null,

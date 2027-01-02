@@ -87,6 +87,7 @@ export type {
     InferIORoom,
     PluvServerConfig,
     StorageEditsSubscribe,
+    StorageEditsSubscribeOptions,
 } from "./PluvServer";
 export {
     deferredResult,

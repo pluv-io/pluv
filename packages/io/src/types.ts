@@ -188,18 +188,6 @@ export type BasePluvIOListeners<T extends IODefs = IODefs> = {
     onRoomDestroyed: (event: IORoomDestroyedEvent<T>) => void;
     onRoomMessage: (event: IORoomMessageEvent<T>) => void;
     onStorageDestroyed: (event: IORoomListenerEvent<T>) => void;
-    /**
-     * Document changes, about once a second, and an opening base when a
-     * non-empty document is loaded. Check `kind` before treating an entry as
-     * an edit. Returning means those bytes are stored on your side. The same
-     * `seq` can arrive again. Do not wait on this room from the callback.
-     * Another listener may also subscribe with `server.storageEdits.subscribe`
-     * before `createRoom`. Every listener receives the same records, and every
-     * listener must return before the room treats the batch as stored.
-     * A server-run storage edit may include a truncated `input` preview.
-     * The delivery rules are in `apps/docs/content/docs/architecture/storage-edits.mdx`.
-     */
-    onStorageEdits: (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
     onStorageSnapshot: (event: IOStorageSnapshotEvent<T>) => MaybePromise<void>;
     onUserConnected: (event: IOUserConnectedEvent<T>) => void;
     onUserDisconnected: (event: IOUserDisconnectedEvent<T>) => void;
@@ -270,6 +258,11 @@ export type IOStorageEditInput = {
  */
 export type IOStorageEditDraft<T extends IODefs = IODefs> = {
     update: string;
+    /**
+     * Compensating update captured when this edit was admitted. Present only
+     * if the subscriber asked for `down`.
+     */
+    down?: string;
     version: readonly (readonly [string, number])[];
     user: InferTreatyUser<T["treaty"]> | null;
     operator: OperatorUser | null;
@@ -294,14 +287,15 @@ export type IOStorageBase = {
  * `procedure` from the sender. `_commitLoadedStorage` names the procedure
  * the server ran and may attach a truncated `input` preview. A write that
  * was never reserved has an empty preview. `version` is the end clocks
- * of `update`.
+ * of `update`. `down` is the compensating update captured when the edit was
+ * admitted. It is present only if the subscriber asked for `down`.
  */
 export type IOStorageEditEntry<T extends IODefs = IODefs> = IOStorageEditDraft<T> & {
     kind: "edit";
     seq: number;
 };
 
-/** One record in `onStorageEdits`. A `base` is the loaded document. An `edit` is a later change. */
+/** One record in a storage-edits batch. A `base` is the loaded document. An `edit` is a later change. */
 export type IOStorageEdit<T extends IODefs = IODefs> = IOStorageBase | IOStorageEditEntry<T>;
 
 export type IOStorageEditsEvent<T extends IODefs = IODefs> = {

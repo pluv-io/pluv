@@ -55,6 +55,7 @@ describe("PersistenceCloudflareTransactionalStorage", () => {
         const cursor = { baseRecorded: false, seq: 2 };
         const first = {
             accepted: false,
+            down: "back",
             input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
             kind: "edit" as const,
             operator: null,
@@ -102,6 +103,7 @@ describe("PersistenceCloudflareTransactionalStorage", () => {
         const cursor = { baseRecorded: false, seq: 1 };
         const row = {
             accepted: false,
+            down: "back",
             input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
             kind: "edit" as const,
             operator: null,
@@ -135,6 +137,7 @@ describe("PersistenceCloudflareTransactionalStorage", () => {
         });
         const rows = Array.from({ length: 100 }, (_, index) => ({
             accepted: false,
+            down: "back",
             input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
             kind: "edit" as const,
             operator: null,
@@ -170,6 +173,7 @@ describe("PersistenceCloudflareTransactionalStorage", () => {
         const persistence = new PersistenceCloudflareTransactionalStorage().initialize({ state });
         const row = {
             accepted: false,
+            down: "back",
             input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
             kind: "edit" as const,
             operator: null,

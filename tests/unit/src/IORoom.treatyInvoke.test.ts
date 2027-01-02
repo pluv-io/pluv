@@ -1168,21 +1168,21 @@ describe("IORoom server treaty wire invoke", () => {
         const server = io.server({
             getInitialStorage: () => null,
             onGetOperator: () => ({ id: "owner:staff-1" }),
-            onStorageEdits: (event) => {
-                batches.push(
-                    event.changes.flatMap((change) =>
-                        change.kind === "edit"
-                            ? [
-                                  {
-                                      operator: change.operator,
-                                      procedure: change.procedure,
-                                      user: change.user,
-                                  },
-                              ]
-                            : [],
-                    ),
-                );
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push(
+                event.changes.flatMap((change) =>
+                    change.kind === "edit"
+                        ? [
+                              {
+                                  operator: change.operator,
+                                  procedure: change.procedure,
+                                  user: change.user,
+                              },
+                          ]
+                        : [],
+                ),
+            );
         });
         const room = manageSessions(server.createRoom("wire-storage"));
         const user = new TestSocket("session-user");

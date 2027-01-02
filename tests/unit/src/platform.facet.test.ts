@@ -76,7 +76,7 @@ const host = (options?: {
     holdFirstRegister?: Promise<void>;
     lastPings?: Map<TestSocket, number>;
     maxConnections?: number;
-    onStorageEdits?: (event: {
+    subscribeStorageEdits?: (event: {
         changes: readonly (
             | { kind: "base"; update: string }
             | {
@@ -171,7 +171,6 @@ const host = (options?: {
     });
     const server = io.server({
         getInitialStorage: () => null,
-        ...(options?.onStorageEdits ? { onStorageEdits: options.onStorageEdits } : {}),
         onStorageSnapshot: (event) => {
             if (typeof event.encodedState !== "string") return;
 
@@ -199,6 +198,10 @@ const host = (options?: {
             }),
         }),
     });
+
+    if (options?.subscribeStorageEdits)
+        server.storageEdits.subscribe(options.subscribeStorageEdits);
+
     let facet: RoomFacet | null = null;
     const open = (): RoomFacet => {
         if (facet) return facet;
@@ -1649,7 +1652,7 @@ describe("@pluv/platform", () => {
     it("reports storage edits from the room inside the facet", async () => {
         const batches: { procedure: string | null; user: { id: string } | null }[][] = [];
         const hosted = host({
-            onStorageEdits: (event) => {
+            subscribeStorageEdits: (event) => {
                 batches.push(
                     event.changes.flatMap((change) =>
                         change.kind === "edit"

@@ -87,6 +87,7 @@ describe("PersistenceRedis", () => {
         const cursor = { baseRecorded: true, seq: 1 };
         const row = {
             accepted: false,
+            down: "",
             input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
             kind: "base" as const,
             operator: null,
@@ -122,6 +123,7 @@ describe("PersistenceRedis", () => {
         };
         const row = {
             accepted: false,
+            down: "back",
             input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
             kind: "edit" as const,
             operator: null,
@@ -151,6 +153,7 @@ describe("PersistenceRedis", () => {
                 Promise.resolve({
                     "1": JSON.stringify({
                         accepted: false,
+                        down: "back",
                         kind: "edit",
                         operator: null,
                         procedure: "addMessage",
@@ -167,6 +170,7 @@ describe("PersistenceRedis", () => {
         await expect(persistence.listStorageEdits(ROOM_ID)).resolves.toEqual([
             {
                 accepted: false,
+                down: "back",
                 input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
                 kind: "edit",
                 operator: null,
