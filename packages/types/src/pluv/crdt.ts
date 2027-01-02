@@ -1,12 +1,20 @@
 import type { IsAny, Maybe } from "../general";
 
+export interface CrdtDocFactoryEmptyOptions {
+    /**
+     * Yjs garbage-collects deleted content when this is true.
+     * Other libraries ignore the option.
+     */
+    gc?: boolean;
+}
+
 export interface CrdtDocFactory<
     TDoc extends any = any,
     TStorage extends Record<string, any> = Record<string, any>,
     TJson extends Record<string, any> = any,
     TSeed extends Record<string, any> = any,
 > {
-    getEmpty(): CrdtDocLike<TDoc, TStorage, TJson>;
+    getEmpty(options?: CrdtDocFactoryEmptyOptions): CrdtDocLike<TDoc, TStorage, TJson>;
     getFactory(seed?: TSeed): CrdtDocFactory<TDoc, TStorage, TJson, TSeed>;
     getInitialized(seed?: TSeed): CrdtDocLike<TDoc, TStorage, TJson>;
     isEmpty(initialStorage: Maybe<string>): boolean;
@@ -81,6 +89,11 @@ export interface CrdtDocLike<
      * does not change the document.
      */
     captureUpdate(fn: () => void): string | null;
+    /**
+     * @description Returns the update that undoes `update`. Call this on a document
+     * that does not yet contain `update`. This document is left unchanged.
+     */
+    captureDown(update: string): string;
     /**
      * @description The changes this document has that another copy is missing.
      * `stateVector` is that copy's `getStateVector()` result. An empty string means the

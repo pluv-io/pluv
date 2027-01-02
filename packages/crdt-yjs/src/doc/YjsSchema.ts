@@ -2,6 +2,7 @@ import {
     AbstractCrdtDocFactory,
     createSchemaNode,
     type AnySchemaNode,
+    type CrdtDocFactoryEmptyOptions,
     type InferShapeJson,
     type InferShapeSeed,
     type InferShapeStorage,
@@ -35,8 +36,8 @@ export class YjsSchema<
         };
     }
 
-    public getEmpty(): CrdtYjsDoc<YjsSchema<TShape>> {
-        return new CrdtYjsDoc<YjsSchema<TShape>>(this);
+    public getEmpty(options?: CrdtDocFactoryEmptyOptions): CrdtYjsDoc<YjsSchema<TShape>> {
+        return new CrdtYjsDoc<YjsSchema<TShape>>({ gc: options?.gc, schema: this });
     }
 
     public getFactory(seed?: InferShapeSeed<TShape>): YjsSchema<TShape> {
@@ -44,10 +45,10 @@ export class YjsSchema<
     }
 
     public getInitialized(seed?: InferShapeSeed<TShape>): CrdtYjsDoc<YjsSchema<TShape>> {
-        return new CrdtYjsDoc<YjsSchema<TShape>>(
-            this,
-            (seed ?? this._seed) as Record<string, unknown> | undefined,
-            true,
-        );
+        return new CrdtYjsDoc<YjsSchema<TShape>>({
+            hydrate: true,
+            schema: this,
+            seed: (seed ?? this._seed) as Record<string, unknown> | undefined,
+        });
     }
 }

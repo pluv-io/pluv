@@ -35,6 +35,7 @@ export type {
     ServerStorageProcedureProxy,
     StorageProcedureProxy,
     CrdtDocFactory,
+    CrdtDocFactoryEmptyOptions,
     CrdtDocLike,
     CrdtLibraryKind,
     CrdtLibraryType,

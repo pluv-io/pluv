@@ -1,8 +1,9 @@
+import type { CrdtDocFactoryEmptyOptions } from "@pluv/types";
 import { AbstractCrdtDocFactory } from "./AbstractCrdtDocFactory";
 import { NoopCrdtDoc } from "./NoopCrdtDoc";
 
 export class NoopCrdtDocFactory extends AbstractCrdtDocFactory<any, {}, {}, {}> {
-    public getEmpty(): NoopCrdtDoc {
+    public getEmpty(_options?: CrdtDocFactoryEmptyOptions): NoopCrdtDoc {
         return new NoopCrdtDoc();
     }
 

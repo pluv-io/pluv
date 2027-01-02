@@ -1,4 +1,4 @@
-import type { CrdtDocFactory, CrdtDocLike, Maybe } from "@pluv/types";
+import type { CrdtDocFactory, CrdtDocFactoryEmptyOptions, CrdtDocLike, Maybe } from "@pluv/types";
 
 export abstract class AbstractCrdtDocFactory<
     TDoc extends any = any,
@@ -6,7 +6,9 @@ export abstract class AbstractCrdtDocFactory<
     TJson extends Record<string, any> = any,
     TSeed extends Record<string, any> = any,
 > implements CrdtDocFactory<TDoc, TStorage, TJson, TSeed> {
-    public abstract getEmpty(): CrdtDocLike<TDoc, TStorage, TJson>;
+    public abstract getEmpty(
+        options?: CrdtDocFactoryEmptyOptions,
+    ): CrdtDocLike<TDoc, TStorage, TJson>;
     public abstract getFactory(seed?: TSeed): AbstractCrdtDocFactory<TDoc, TStorage, TJson, TSeed>;
     public abstract getInitialized(seed?: TSeed): CrdtDocLike<TDoc, TStorage, TJson>;
 

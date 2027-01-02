@@ -22,6 +22,10 @@ export class NoopCrdtDoc implements CrdtDocLike<any, {}, {}> {
         return null;
     }
 
+    public captureDown(_update: string): string {
+        return "";
+    }
+
     public canRedo(): boolean {
         return false;
     }

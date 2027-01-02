@@ -31,6 +31,13 @@ const clocksFromVector = (
         // oxlint-disable-next-line unicorn/no-array-sort -- the map already returned a new array
         .sort((left, right) => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0));
 
+export interface CrdtLoroDocParams<TSchema extends LoroSchema = LoroSchema> {
+    /** Build the schema shares and seed them. An empty document skips that. */
+    hydrate?: boolean;
+    schema: TSchema;
+    seed?: Record<string, unknown>;
+}
+
 export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements CrdtDocLike<
     LoroDoc,
     InferLoroStorage<TSchema>,
@@ -42,9 +49,12 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
     #_pendingSpans = new PendingSpans();
     #_schema: TSchema;
     #_storage: InferLoroStorage<TSchema>;
+    #_freed = false;
     #_undoManager: UndoManager | null = null;
 
-    constructor(schema: TSchema, seed?: Record<string, unknown>, hydrate: boolean = false) {
+    constructor(params: CrdtLoroDocParams<TSchema>) {
+        const { hydrate = false, schema, seed } = params;
+
         this.#_schema = schema;
 
         if (hydrate) {
@@ -131,6 +141,52 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
         }
     }
 
+    public captureDown(update: string): string {
+        if (!update) throw new Error("Could not capture a compensating storage update.");
+
+        // Copy the before state, apply `update`, revert to those frontiers,
+        // then export the difference. This document stays unchanged.
+        const copy = this.value.fork();
+        const before = copy.frontiers();
+        const start = copy.oplogVersion();
+
+        try {
+            copy.import(toUint8Array(update));
+            copy.commit();
+
+            const version = copy.oplogVersion();
+
+            try {
+                if (start.compare(version) === 0) {
+                    throw new Error("Could not capture a compensating storage update.");
+                }
+
+                copy.revertTo(before);
+                copy.commit();
+
+                const down = fromUint8Array(copy.export({ mode: "update", from: version }));
+                const emptyDoc = new LoroDoc();
+
+                try {
+                    const empty = fromUint8Array(emptyDoc.export({ mode: "update" }));
+
+                    if (!down || down === empty) {
+                        throw new Error("Could not capture a compensating storage update.");
+                    }
+
+                    return down;
+                } finally {
+                    emptyDoc.free();
+                }
+            } finally {
+                version.free();
+            }
+        } finally {
+            start.free();
+            copy.free();
+        }
+    }
+
     public canRedo(): boolean {
         if (!this.#_undoManager) return false;
 
@@ -144,7 +200,12 @@ export class CrdtLoroDoc<TSchema extends LoroSchema = LoroSchema> implements Crd
     }
 
     public destroy(): void {
-        return;
+        if (this.#_freed) return;
+
+        this.#_freed = true;
+        this.#_undoManager?.free();
+        this.#_undoManager = null;
+        this.value.free();
     }
 
     public get(key?: undefined): InferLoroStorage<TSchema>;
