@@ -1,4 +1,4 @@
-export { CrdtLoroDoc, doc } from "./doc";
+export { CrdtLoroDoc, type CrdtLoroDocParams, doc } from "./doc";
 export { loroCounter } from "./loroCounter";
 export { loroList } from "./loroList";
 export { loroMap } from "./loroMap";

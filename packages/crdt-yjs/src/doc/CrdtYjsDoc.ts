@@ -42,19 +42,31 @@ const clocksFromVector = (
         // oxlint-disable-next-line unicorn/no-array-sort -- the map already returned a new array
         .sort((left, right) => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0));
 
+export interface CrdtYjsDocParams<TSchema extends YjsSchema = YjsSchema> {
+    /** Yjs garbage-collects deleted content. Leave this off when deleted content still needs to be inverted. */
+    gc?: boolean;
+    /** Build the schema shares and seed them. An empty document skips that. */
+    hydrate?: boolean;
+    schema: TSchema;
+    seed?: Record<string, unknown>;
+}
+
 export class CrdtYjsDoc<TSchema extends YjsSchema = YjsSchema> implements CrdtDocLike<
     YDoc,
     InferYjsStorage<TSchema>,
     InferYjsJson<TSchema>
 > {
-    public value: YDoc = new YDoc();
+    public value: YDoc;
 
     #_schema: TSchema;
     #_storage: InferYjsStorage<TSchema>;
     #_undoManager: UndoManager | null = null;
 
-    constructor(schema: TSchema, seed?: Record<string, unknown>, hydrate: boolean = false) {
+    constructor(params: CrdtYjsDocParams<TSchema>) {
+        const { gc = true, hydrate = false, schema, seed } = params;
+
         this.#_schema = schema;
+        this.value = new YDoc({ gc });
 
         if (hydrate) {
             this.#_storage = hydrateTopLevel(this.value, schema, seed) as InferYjsStorage<TSchema>;
@@ -125,6 +137,53 @@ export class CrdtYjsDoc<TSchema extends YjsSchema = YjsSchema> implements CrdtDo
             updates.length === 1 ? fromUint8Array(first) : fromUint8Array(mergeUpdates(updates));
 
         return update === "" ? null : update;
+    }
+
+    public captureDown(update: string): string {
+        if (!update) throw new Error("Could not capture a compensating storage update.");
+
+        // Copy the before state, apply `update`, undo that apply, then export
+        // the difference. This document stays unchanged.
+        const copy = new YDoc({ gc: false });
+
+        try {
+            applyUpdate(copy, toUint8Array(this.getEncodedState()));
+
+            const before = encodeStateVector(copy);
+            const undo = new UndoManager(copy, {
+                captureTimeout: 0,
+                captureTransaction: () => true,
+            });
+
+            try {
+                applyUpdate(copy, toUint8Array(update));
+
+                if (!undo.canUndo()) {
+                    throw new Error("Could not capture a compensating storage update.");
+                }
+
+                undo.undo();
+
+                const down = fromUint8Array(encodeStateAsUpdate(copy, before));
+                const emptyDoc = new YDoc();
+
+                try {
+                    const empty = fromUint8Array(encodeStateAsUpdate(emptyDoc));
+
+                    if (!down || down === empty) {
+                        throw new Error("Could not capture a compensating storage update.");
+                    }
+
+                    return down;
+                } finally {
+                    emptyDoc.destroy();
+                }
+            } finally {
+                undo.destroy();
+            }
+        } finally {
+            copy.destroy();
+        }
     }
 
     public canRedo(): boolean {

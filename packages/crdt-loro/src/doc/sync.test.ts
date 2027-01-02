@@ -1,10 +1,20 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { loroText, schema } from "../schema";
+import { json } from "@pluv/crdt/schema";
+import { loroMap, loroText, schema } from "../schema";
 
 const docs: { destroy(): void }[] = [];
+const factory = schema({ content: loroText() });
 
 const create = () => {
-    const doc = schema({ content: loroText() }).getInitialized();
+    const doc = factory.getInitialized();
+
+    docs.push(doc);
+
+    return doc;
+};
+
+const empty = () => {
+    const doc = factory.getEmpty().rebuildStorage();
 
     docs.push(doc);
 
@@ -184,6 +194,164 @@ describe("loro storage sync", () => {
         expect(earlier.containsUpdate(removed)).toBe(false);
         expect(applied.containsUpdate(removed)).toBe(true);
         expect(applied.toJson()).toEqual({ content: "b" });
+    });
+
+    it("restores inserted text from captureDown", () => {
+        const doc = empty();
+
+        doc.transact(() => {
+            doc.get("content").insert(0, "hello");
+        });
+
+        const snapshot = doc.getEncodedState();
+        const update = required(
+            doc.captureUpdate(() => {
+                doc.get("content").insert(5, " world");
+            }),
+        );
+        const before = empty().applyEncodedState({ update: snapshot });
+        const down = before.captureDown(update);
+        const live = empty().applyEncodedState({ update: snapshot }).applyEncodedState({ update });
+
+        live.applyEncodedState({ update: down });
+
+        expect(before.toJson()).toEqual({ content: "hello" });
+        expect(String((live.toJson() as { content?: string }).content)).toBe("hello");
+    });
+
+    it("restores deleted text from captureDown", () => {
+        const doc = empty();
+
+        doc.transact(() => {
+            doc.get("content").insert(0, "hello");
+        });
+
+        const snapshot = doc.getEncodedState();
+        const update = required(
+            doc.captureUpdate(() => {
+                doc.get("content").delete(0, 5);
+            }),
+        );
+        const before = empty().applyEncodedState({ update: snapshot });
+        const down = before.captureDown(update);
+        const live = empty().applyEncodedState({ update: snapshot }).applyEncodedState({ update });
+
+        live.applyEncodedState({ update: down });
+
+        expect(before.toJson()).toEqual({ content: "hello" });
+        expect(String((live.toJson() as { content?: string }).content)).toBe("hello");
+    });
+
+    it("keeps later text when an earlier peer down is applied", () => {
+        const alice = empty();
+
+        alice.transact(() => {
+            alice.get("content").insert(0, "A");
+        });
+
+        const start = alice.getEncodedState();
+        const bob = empty().applyEncodedState({ update: start });
+        const bobUpdate = required(
+            bob.captureUpdate(() => {
+                bob.get("content").insert(1, "B");
+            }),
+        );
+
+        alice.applyEncodedState({ update: bobUpdate });
+
+        const aliceUpdate = required(
+            alice.captureUpdate(() => {
+                alice.get("content").insert(2, "C");
+            }),
+        );
+        const beforeBob = empty().applyEncodedState({ update: start });
+        const down = beforeBob.captureDown(bobUpdate);
+        const live = empty()
+            .applyEncodedState({ update: start })
+            .applyEncodedState({ update: bobUpdate })
+            .applyEncodedState({ update: aliceUpdate });
+
+        live.applyEncodedState({ update: down });
+
+        expect(String((live.toJson() as { content?: string }).content)).toBe("AC");
+    });
+
+    it("gives later inverses new writer clocks", () => {
+        const doc = create();
+
+        doc.transact(() => {
+            doc.get("content").insert(0, "hello");
+        });
+
+        const snapshot = doc.getEncodedState();
+        const first = required(
+            doc.captureUpdate(() => {
+                doc.get("content").insert(5, "!");
+            }),
+        );
+        const downFirst = empty().applyEncodedState({ update: snapshot }).captureDown(first);
+        const beforeSecond = doc.getEncodedState();
+        const second = required(
+            doc.captureUpdate(() => {
+                doc.get("content").insert(6, "?");
+            }),
+        );
+        const downSecond = empty().applyEncodedState({ update: beforeSecond }).captureDown(second);
+        const firstWriters = new Set(doc.readUpdateVersion(downFirst).map(([id]) => id));
+        const secondWriters = new Set(doc.readUpdateVersion(downSecond).map(([id]) => id));
+
+        expect([...firstWriters].some((id) => secondWriters.has(id))).toBe(false);
+    });
+
+    it("leaves the before-state document unchanged", () => {
+        const doc = create();
+
+        doc.transact(() => {
+            doc.get("content").insert(0, "hello");
+        });
+
+        const snapshot = doc.getEncodedState();
+        const update = required(
+            doc.captureUpdate(() => {
+                doc.get("content").insert(5, "!");
+            }),
+        );
+        const before = empty().applyEncodedState({ update: snapshot });
+        const encoded = before.getEncodedState();
+
+        before.captureDown(update);
+
+        expect(before.getEncodedState()).toBe(encoded);
+        expect(before.toJson()).toEqual({ content: "hello" });
+    });
+
+    it("restores a deleted map key from captureDown", () => {
+        const maps = schema({ meta: loroMap({ title: json.string() }) });
+        const doc = maps.getInitialized();
+
+        docs.push(doc);
+        doc.transact(() => {
+            doc.get("meta").set("title", "hello");
+        });
+
+        const snapshot = doc.getEncodedState();
+        const update = required(
+            doc.captureUpdate(() => {
+                doc.get("meta").delete("title");
+            }),
+        );
+        const before = maps.getEmpty().rebuildStorage().applyEncodedState({ update: snapshot });
+        const down = before.captureDown(update);
+        const live = maps
+            .getEmpty()
+            .rebuildStorage()
+            .applyEncodedState({ update: snapshot })
+            .applyEncodedState({ update });
+
+        docs.push(before, live);
+        live.applyEncodedState({ update: down });
+
+        expect(live.toJson()).toEqual({ meta: { title: "hello" } });
     });
 
     it("reports an applied update with the origin it was given", () => {

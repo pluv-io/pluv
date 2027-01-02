@@ -1,10 +1,20 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { schema, yText } from "../schema";
+import { json } from "@pluv/crdt/schema";
+import { schema, yMap, yText } from "../schema";
 
 const docs: { destroy(): void }[] = [];
+const factory = schema({ content: yText() });
 
 const create = () => {
-    const doc = schema({ content: yText() }).getInitialized();
+    const doc = factory.getInitialized();
+
+    docs.push(doc);
+
+    return doc;
+};
+
+const empty = () => {
+    const doc = factory.getEmpty({ gc: false }).rebuildStorage();
 
     docs.push(doc);
 
@@ -131,6 +141,146 @@ describe("yjs storage sync", () => {
             .applyEncodedState({ update: seen[0]?.update });
 
         expect(replay.toJson()).toEqual({ content: "hello" });
+    });
+
+    it("restores inserted text from captureDown", () => {
+        const doc = create();
+
+        doc.get("content").insert(0, "hello");
+
+        const snapshot = doc.getEncodedState();
+        const update = required(doc.captureUpdate(() => doc.get("content").insert(5, " world")));
+        const before = create().applyEncodedState({ update: snapshot });
+        const down = before.captureDown(update);
+        const live = create().applyEncodedState({ update: snapshot }).applyEncodedState({ update });
+
+        live.applyEncodedState({ update: down });
+
+        expect(before.toJson()).toEqual({ content: "hello" });
+        expect(live.toJson()).toEqual({ content: "hello" });
+    });
+
+    it("restores deleted text from captureDown", () => {
+        const doc = create();
+
+        doc.get("content").insert(0, "hello");
+
+        const snapshot = doc.getEncodedState();
+        const update = required(doc.captureUpdate(() => doc.get("content").delete(0, 5)));
+        const before = create().applyEncodedState({ update: snapshot });
+        const down = before.captureDown(update);
+        const live = create().applyEncodedState({ update: snapshot }).applyEncodedState({ update });
+
+        live.applyEncodedState({ update: down });
+
+        expect(before.toJson()).toEqual({ content: "hello" });
+        expect(live.toJson()).toEqual({ content: "hello" });
+    });
+
+    it("keeps later text when an earlier peer down is applied", () => {
+        const alice = empty();
+
+        alice.get("content").insert(0, "A");
+
+        const start = alice.getEncodedState();
+        const bob = empty().applyEncodedState({ update: start });
+        const bobUpdate = required(bob.captureUpdate(() => bob.get("content").insert(1, "B")));
+
+        alice.applyEncodedState({ update: bobUpdate });
+
+        const aliceUpdate = required(
+            alice.captureUpdate(() => alice.get("content").insert(2, "C")),
+        );
+        const beforeBob = empty().applyEncodedState({ update: start });
+        const down = beforeBob.captureDown(bobUpdate);
+        const live = empty()
+            .applyEncodedState({ update: start })
+            .applyEncodedState({ update: bobUpdate })
+            .applyEncodedState({ update: aliceUpdate });
+
+        live.applyEncodedState({ update: down });
+
+        expect(live.toJson()).toEqual({ content: "AC" });
+    });
+
+    it("gives later inverses new writer clocks", () => {
+        const doc = empty();
+
+        doc.get("content").insert(0, "hello");
+
+        const snapshot = doc.getEncodedState();
+        const first = required(doc.captureUpdate(() => doc.get("content").delete(0, 1)));
+        const before = empty().applyEncodedState({ update: snapshot });
+        const downFirst = before.captureDown(first);
+
+        before.applyEncodedState({ update: first });
+
+        const beforeSecond = doc.getEncodedState();
+        const second = required(doc.captureUpdate(() => doc.get("content").delete(0, 1)));
+        const downSecond = before.captureDown(second);
+        const known = new Set(
+            [
+                ...doc.readUpdateVersion(snapshot),
+                ...doc.readUpdateVersion(first),
+                ...doc.readUpdateVersion(second),
+            ].map(([id]) => id),
+        );
+        const firstWriters = doc
+            .readUpdateVersion(downFirst)
+            .map(([id]) => id)
+            .filter((id) => !known.has(id));
+        const secondWriters = doc
+            .readUpdateVersion(downSecond)
+            .map(([id]) => id)
+            .filter((id) => !known.has(id));
+        const live = empty()
+            .applyEncodedState({ update: beforeSecond })
+            .applyEncodedState({ update: second });
+
+        live.applyEncodedState({ update: downSecond });
+        live.applyEncodedState({ update: downFirst });
+
+        expect(firstWriters.length).toBeGreaterThan(0);
+        expect(secondWriters.length).toBeGreaterThan(0);
+        expect(firstWriters.some((id) => secondWriters.includes(id))).toBe(false);
+        expect(live.toJson()).toEqual({ content: "hello" });
+    });
+
+    it("leaves the before-state document unchanged", () => {
+        const doc = create();
+
+        doc.get("content").insert(0, "hello");
+
+        const snapshot = doc.getEncodedState();
+        const update = required(doc.captureUpdate(() => doc.get("content").insert(5, "!")));
+        const before = create().applyEncodedState({ update: snapshot });
+        const encoded = before.getEncodedState();
+
+        before.captureDown(update);
+
+        expect(before.getEncodedState()).toBe(encoded);
+        expect(before.toJson()).toEqual({ content: "hello" });
+    });
+
+    it("restores a deleted map key from captureDown", () => {
+        const maps = schema({ meta: yMap(json.string()) });
+        const doc = maps.getInitialized();
+
+        docs.push(doc);
+        doc.get("meta").set("title", "hello");
+
+        const snapshot = doc.getEncodedState();
+        const update = required(doc.captureUpdate(() => doc.get("meta").delete("title")));
+        const before = maps.getEmpty({ gc: false }).applyEncodedState({ update: snapshot });
+        const down = before.captureDown(update);
+        const live = maps.getEmpty().applyEncodedState({ update: snapshot }).applyEncodedState({
+            update,
+        });
+
+        docs.push(before, live);
+        live.applyEncodedState({ update: down });
+
+        expect(live.toJson()).toEqual({ meta: { title: "hello" } });
     });
 
     it("treats a missing pending field as unknown", () => {

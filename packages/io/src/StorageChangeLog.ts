@@ -4,7 +4,7 @@ import type { IODefs } from "./IODefs";
 import type { IOStorageEdit, IOStorageEditDraft, IOStorageEditsEvent } from "./types";
 
 /**
- * Ordered document edits for `onStorageEdits`. The first edit starts the wait.
+ * Ordered document edits for a storage-edits subscriber. The first edit starts the wait.
  * Edits during that wait join the same list. A room with no listener does not
  * construct this. A listener throw keeps the stamped rows and sends that same
  * `seq` again. A failed stamp puts those drafts back and still sends a batch

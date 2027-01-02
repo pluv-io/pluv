@@ -1,4 +1,5 @@
 import { manageSessions } from "@pluv/io";
+import { json } from "@pluv/crdt/schema";
 import { l } from "@pluv/crdt-loro/schema";
 import { createTreaty } from "@pluv/treaty";
 import { decodeImportBlobMeta, LoroDoc } from "loro-crdt";
@@ -33,6 +34,7 @@ const deleteCharacter = t.procedure.storage
 const treaty = t.router({ deleteCharacter });
 
 type Edit = {
+    down?: string;
     kind: "base" | "edit";
     operator?: { id: string } | null;
     procedure?: string | null;
@@ -147,9 +149,9 @@ describe("IORoom storage edits for Loro", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-loro-delete"));
         const socket = new TestSocket("session-1");
@@ -175,9 +177,9 @@ describe("IORoom storage edits for Loro", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-loro-order"));
         const socket = new TestSocket("session-1");
@@ -208,9 +210,9 @@ describe("IORoom storage edits for Loro", () => {
         });
         const server = io.server({
             getInitialStorage: () => saved,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const first = manageSessions(server.createRoom("storage-edits-loro-base"));
         const socket = new TestSocket("session-1");
@@ -264,9 +266,9 @@ describe("IORoom storage edits for Loro", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-loro-empty"));
         const socket = new TestSocket("session-1");
@@ -291,9 +293,9 @@ describe("IORoom storage edits for Loro", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-loro-clocks"));
         const socket = new TestSocket("session-1");
@@ -321,15 +323,15 @@ describe("IORoom storage edits for Loro", () => {
         const io = createAuthorizedIO({ treaty });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                if (!thrown) {
-                    thrown = true;
-                    thrownUpdate = event.changes[0]?.update ?? "";
-                    throw new Error("listener failed");
-                }
+        });
+        server.storageEdits.subscribe((event) => {
+            if (!thrown) {
+                thrown = true;
+                thrownUpdate = event.changes[0]?.update ?? "";
+                throw new Error("listener failed");
+            }
 
-                batches.push([...event.changes]);
-            },
+            batches.push([...event.changes]);
         });
         const room = manageSessions(server.createRoom("storage-edits-loro-throw"));
         const socket = new TestSocket("session-1");
@@ -372,9 +374,9 @@ describe("IORoom storage edits for Loro", () => {
         });
         const server = io.server({
             getInitialStorage: () => null,
-            onStorageEdits: (event) => {
-                batches.push([...event.changes]);
-            },
+        });
+        server.storageEdits.subscribe((event) => {
+            batches.push([...event.changes]);
         });
         const roomId = "storage-edits-loro-older-snapshot";
         const room = manageSessions(server.createRoom(roomId));
@@ -418,5 +420,88 @@ describe("IORoom storage edits for Loro", () => {
         expect(textFrom([(await persistence.getStorageState(roomId)) ?? ""])).toBe("i");
         await expect(persistence.listStorageEdits(roomId)).resolves.toEqual([]);
         errors.mockRestore();
+    });
+
+    it("puts a compensating down on a Loro edit and restores the previous text", async () => {
+        const batches: Edit[][] = [];
+        const seed = incremental((doc) => {
+            doc.getText("content").insert(0, "hi");
+        });
+        const io = createAuthorizedIO({ treaty });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const room = manageSessions(server.createRoom("storage-edits-loro-down"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket, seed);
+        await room.__experimental_storage({ senderId: socket.id }).deleteCharacter({});
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.procedure === "deleteCharacter");
+        const doc = new LoroDoc();
+
+        expect(edit?.down?.length).toBeGreaterThan(0);
+
+        doc.import(Buffer.from(seed, "base64"));
+        doc.import(Buffer.from(edit?.update ?? "", "base64"));
+        doc.import(Buffer.from(edit?.down ?? "", "base64"));
+
+        expect(doc.getText("content").toString()).toBe("hi");
+        doc.free();
+    });
+
+    it("restores a deleted Loro map key from down", async () => {
+        const batches: Edit[][] = [];
+        const mapStorage = l.schema({
+            meta: l.loroMap({ title: json.string() }),
+        });
+        const local = createTreaty({ user: testAuthorizeUser, presence, storage: mapStorage });
+        const putTitle = local.procedure.storage
+            .input(z.object({ title: z.string() }))
+            .resolve(({ title }, { storage: docStorage }) => {
+                docStorage.meta.set("title", title);
+            });
+        const deleteTitle = local.procedure.storage
+            .input(z.object({}))
+            .resolve((_input, { storage: docStorage }) => {
+                docStorage.meta.delete("title");
+            });
+        const io = createAuthorizedIO({ treaty: local.router({ deleteTitle, putTitle }) });
+        const server = io.server({
+            getInitialStorage: () => null,
+        });
+        server.storageEdits.subscribe(
+            (event) => {
+                batches.push([...event.changes]);
+            },
+            { down: true },
+        );
+        const room = manageSessions(server.createRoom("storage-edits-loro-down-map"));
+        const socket = new TestSocket("session-1");
+
+        await registerAuthorized(room, socket, { io });
+        await initialize(room, socket);
+        await room.__experimental_storage({ senderId: socket.id }).putTitle({ title: "hello" });
+        await room.__experimental_storage({ senderId: socket.id }).deleteTitle({});
+        await waitForStorageSnapshot();
+
+        const edit = batches.flat().find((change) => change.procedure === "deleteTitle");
+        const seeded = batches.flat().find((change) => change.procedure === "putTitle");
+        const doc = new LoroDoc();
+
+        doc.import(Buffer.from(seeded?.update ?? "", "base64"));
+        doc.import(Buffer.from(edit?.update ?? "", "base64"));
+        doc.import(Buffer.from(edit?.down ?? "", "base64"));
+
+        expect(doc.getMap("meta").toJSON()).toEqual({ title: "hello" });
+        doc.free();
     });
 });

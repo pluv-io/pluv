@@ -3,6 +3,7 @@ import { StorageChangeLog } from "../../../packages/io/src/StorageChangeLog";
 import type { IOStorageEditDraft } from "../../../packages/io/src/types";
 
 const draft = (update: string): IOStorageEditDraft => ({
+    down: `down:${update}`,
     input: { isTooLarge: false, isTruncated: false, omittedKeys: [], value: null },
     operator: null,
     procedure: null,

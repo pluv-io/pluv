@@ -11,6 +11,7 @@ declare module "server.js" {
         storageEdits: {
             subscribe: (
                 listener: (event: IOStorageEditsEvent) => void | Promise<void>,
+                options?: { down?: boolean },
             ) => () => void;
         };
     };

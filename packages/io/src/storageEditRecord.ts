@@ -10,6 +10,7 @@ import type { IOStorageEdit, IOStorageEditDraft, IOStorageEditInput } from "./ty
  */
 export type StorageEditRecord = {
     accepted: boolean;
+    down: string | null;
     input: IOStorageEditInput;
     kind: "base" | "edit";
     operator: OperatorUser | null;
@@ -33,6 +34,7 @@ const cloneInput = (input: IOStorageEditInput): IOStorageEditInput => ({
 
 const clone = (record: StorageEditRecord): StorageEditRecord => ({
     accepted: record.accepted,
+    down: record.down,
     input: cloneInput(record.input),
     kind: record.kind,
     operator: record.operator ? { ...record.operator } : null,
@@ -95,6 +97,7 @@ const read = (data: string): StorageEditRecord => {
 
     const record = parsed as {
         accepted?: unknown;
+        down?: unknown;
         input?: unknown;
         kind?: unknown;
         operator?: unknown;
@@ -111,6 +114,7 @@ const read = (data: string): StorageEditRecord => {
         (record.kind !== "base" && record.kind !== "edit") ||
         typeof record.accepted !== "boolean" ||
         typeof record.update !== "string" ||
+        (record.down !== undefined && record.down !== null && typeof record.down !== "string") ||
         typeof seq !== "number" ||
         !Number.isInteger(seq) ||
         seq < 1 ||
@@ -125,6 +129,7 @@ const read = (data: string): StorageEditRecord => {
 
     return clone({
         accepted: record.accepted,
+        down: typeof record.down === "string" ? record.down : null,
         input: readInput("input" in record ? record.input : undefined),
         kind: record.kind,
         operator: record.operator === null ? null : { ...record.operator },
@@ -142,6 +147,7 @@ const to = <T extends IODefs = IODefs>(change: IOStorageEdit<T>): StorageEditRec
     if (change.kind === "base") {
         return {
             accepted: false,
+            down: null,
             input: emptyProcedureInputPreview(),
             kind: "base",
             operator: null,
@@ -156,6 +162,7 @@ const to = <T extends IODefs = IODefs>(change: IOStorageEdit<T>): StorageEditRec
 
     return {
         accepted: false,
+        down: change.down ?? null,
         input: cloneInput(change.input),
         kind: "edit",
         operator: change.operator,
@@ -180,6 +187,7 @@ const from = <T extends IODefs = IODefs>(record: StorageEditRecord): IOStorageEd
     }
 
     return {
+        ...(typeof record.down === "string" ? { down: record.down } : {}),
         input: cloneInput(record.input),
         kind: "edit",
         operator: record.operator,

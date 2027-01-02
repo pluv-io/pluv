@@ -2,6 +2,7 @@ import {
     AbstractCrdtDocFactory,
     createSchemaNode,
     type AnySchemaNode,
+    type CrdtDocFactoryEmptyOptions,
     type InferShapeJson,
     type InferShapeSeed,
     type InferShapeStorage,
@@ -35,8 +36,8 @@ export class LoroSchema<
         };
     }
 
-    public getEmpty(): CrdtLoroDoc<LoroSchema<TShape>> {
-        return new CrdtLoroDoc<LoroSchema<TShape>>(this);
+    public getEmpty(_options?: CrdtDocFactoryEmptyOptions): CrdtLoroDoc<LoroSchema<TShape>> {
+        return new CrdtLoroDoc<LoroSchema<TShape>>({ schema: this });
     }
 
     public getFactory(seed?: InferShapeSeed<TShape>): LoroSchema<TShape> {
@@ -44,10 +45,10 @@ export class LoroSchema<
     }
 
     public getInitialized(seed?: InferShapeSeed<TShape>): CrdtLoroDoc<LoroSchema<TShape>> {
-        return new CrdtLoroDoc<LoroSchema<TShape>>(
-            this,
-            (seed ?? this._seed) as Record<string, unknown> | undefined,
-            true,
-        );
+        return new CrdtLoroDoc<LoroSchema<TShape>>({
+            hydrate: true,
+            schema: this,
+            seed: (seed ?? this._seed) as Record<string, unknown> | undefined,
+        });
     }
 }

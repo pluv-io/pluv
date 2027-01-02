@@ -1,29 +1,34 @@
 ---
 title: "Storage Edits"
-description: "Receive document changes with onStorageEdits"
+description: "Receive document changes with storageEdits.subscribe"
 ---
 
-`onStorageEdits` is for an app that wants document changes, not only the latest saved copy. [Loading storage](/docs/guides/storage/loading) is enough when you save the document as the room goes away. Delivery can send the same change again, and some changes can be left out.
+`server.storageEdits.subscribe` is the host hook for document changes, not only the latest saved copy. [Loading storage](/docs/guides/storage/loading) is enough when an app saves the document as the room goes away. Delivery can send the same change again, and some changes can be left out.
 
-Pass the callback on `io.server()`. You may also subscribe with `server.storageEdits.subscribe` before `createRoom`. The room sends the document it loaded, then later changes, about once a second.
+Call `subscribe` after `io.server()` and before `createRoom`. The room sends the document it loaded, then later changes, about once a second. One subscriber can be attached at a time.
 
 ```ts
-export const ioServer = io.server({
-  onStorageEdits: async ({ context, room, changes }) => {
-    for (const change of changes) {
-      if (change.kind === "base") {
-        // The document loaded with the room.
-        continue;
-      }
-
-      // change.kind is "edit"
-      // A server-run storage call may also include change.input.
-    }
-  },
+const ioServer = io.server({
+  getInitialStorage,
 });
+
+ioServer.storageEdits.subscribe(async ({ context, room, changes }) => {
+  for (const change of changes) {
+    if (change.kind === "base") {
+      // The document loaded with the room.
+      continue;
+    }
+
+    // change.kind is "edit"
+    // change.down is present when the second argument is { down: true }.
+    // A server-run storage call may also include change.input.
+  }
+}, { down: true });
+
+const room = ioServer.createRoom("my-example-room");
 ```
 
-Check `kind` before treating an entry as an edit. A server-run storage procedure may include a truncated `input` preview. Store each `seq` once. The same `seq` can arrive again. Do not wait on this room from the callback.
+Check `kind` before treating an entry as an edit. Pass `{ down: true }` to include `down` on each new edit. Applying `down` later merges like any other CRDT update. A server-run storage procedure may include a truncated `input` preview. Store each `seq` once. The same `seq` can arrive again. Do not wait on this room from the callback.
 
 [Storage edits](/docs/architecture/storage-edits) describes [what each entry contains](/docs/architecture/storage-edits#what-you-receive), [when a change is sent again](/docs/architecture/storage-edits#delivery), and [when a change can be left out](/docs/architecture/storage-edits#when-a-change-can-be-left-out).
 

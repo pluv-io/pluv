@@ -4,73 +4,67 @@ import type { IOStorageEditsEvent } from "./types";
 
 type StorageEditsListener<T extends IODefs> = (event: IOStorageEditsEvent<T>) => MaybePromise<void>;
 
+export type StorageEditsSubscribeOptions = {
+    /** Include a compensating `down` update on each new edit. */
+    down?: boolean;
+};
+
 export type StorageEditsSubscribe<T extends IODefs = IODefs> = {
     /**
-     * Subscribe to the same stream as `io.server({ onStorageEdits })`.
-     * Call this after the server exists and before `createRoom`.
+     * Subscribe to storage edits. Call this after the server exists and before
+     * `createRoom`. One subscriber can be attached at a time. Pass `{ down: true }`
+     * to include a compensating update on each admitted edit.
      * Returns a function that removes this subscriber from rooms created later.
      */
-    subscribe: (listener: StorageEditsListener<T>) => () => void;
+    subscribe: (
+        listener: StorageEditsListener<T>,
+        options?: StorageEditsSubscribeOptions,
+    ) => () => void;
 };
 
 /**
- * Deliver one batch to every subscriber. A throw in one listener does not skip
- * the others. The batch is stored only after every listener returns.
- */
-const notifyStorageEdits = async <T extends IODefs>(
-    event: IOStorageEditsEvent<T>,
-    listeners: readonly (StorageEditsListener<T> | null | undefined)[],
-): Promise<void> => {
-    const results = await Promise.allSettled(
-        listeners.flatMap((listener) =>
-            listener ? [Promise.resolve().then(() => listener(event))] : [],
-        ),
-    );
-    const failed = results.find((result) => result.status === "rejected");
-
-    if (failed?.status === "rejected") throw failed.reason;
-};
-
-/**
- * Server-level `onStorageEdits` subscribers. The listener from `io.server()`
- * is stored here. More listeners can be added with `subscribe` before
- * `createRoom`.
+ * The server's storage-edit subscriber. Attach before `createRoom`.
  */
 export class ServerStorageEdits<T extends IODefs = IODefs> implements StorageEditsSubscribe<T> {
-    private readonly _onStorageEdits: StorageEditsListener<T> | null;
-    private readonly _subscribers = new Set<StorageEditsListener<T>>();
+    private _down = false;
+    private _listener: StorageEditsListener<T> | null = null;
     private _locked = false;
 
-    constructor({ onStorageEdits }: { onStorageEdits?: StorageEditsListener<T> | null }) {
-        this._onStorageEdits = onStorageEdits ?? null;
-    }
-
-    public subscribe(listener: StorageEditsListener<T>): () => void {
+    public subscribe(
+        listener: StorageEditsListener<T>,
+        options?: StorageEditsSubscribeOptions,
+    ): () => void {
         if (this._locked) {
             throw new Error("Subscribe to storage edits before creating a room");
         }
 
-        this._subscribers.add(listener);
+        if (this._listener) {
+            throw new Error("Storage edits already have a subscriber");
+        }
+
+        this._listener = listener;
+        this._down = options?.down === true;
 
         return () => {
-            this._subscribers.delete(listener);
+            if (this._listener !== listener) return;
+
+            this._listener = null;
+            this._down = false;
         };
     }
 
-    /** After this, `subscribe` throws. Rooms already created keep their listeners. */
+    /** After this, `subscribe` throws. Rooms already created keep their listener. */
     public lock(): void {
         this._locked = true;
     }
 
     /**
-     * Combined room callback. `undefined` when no listener is set, so the room
-     * does not queue edits.
+     * Handoff for a room created after subscribe. `undefined` when no
+     * subscriber is set, so the room does not queue edits.
      */
-    public roomListener(): StorageEditsListener<T> | undefined {
-        const subscribers = [...this._subscribers];
+    public room(): { down: boolean; listener: StorageEditsListener<T> } | undefined {
+        if (!this._listener) return undefined;
 
-        if (!this._onStorageEdits && subscribers.length === 0) return undefined;
-
-        return (event) => notifyStorageEdits(event, [this._onStorageEdits, ...subscribers]);
+        return { down: this._down, listener: this._listener };
     }
 }
