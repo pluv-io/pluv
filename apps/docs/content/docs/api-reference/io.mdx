@@ -128,7 +128,7 @@ Creates a `PluvServer` that will create rooms to register your websockets to.
 
 In the example below, not all event listeners are available for all platforms. Refer to the TypeScript intellisense for your selected platform when defining your server to know which you can use.
 
-`onStorageEdits` reports document changes. A server-run storage edit may include a truncated `input` preview. [Storage edits](/docs/guides/storage/edits) shows the callback. [Storage edit delivery](/docs/architecture/storage-edits) describes what each entry contains and when a change is sent again.
+`storageEdits.subscribe` reports document changes. Pass `{ down: true }` to include `down` on each new edit, a compensating update captured when that edit was admitted. A server-run storage edit may include a truncated `input` preview. [Storage edits](/docs/guides/storage/edits) shows the call. [Storage edit delivery](/docs/architecture/storage-edits) describes what each entry contains and when a change is sent again.
 
 ```ts
 const router = io.router({ /* ... */ });
@@ -173,10 +173,6 @@ const server = io.server({
   onStorageSnapshot: ({ context, encodedState, room }) => {
     // ...
   },
-  // Optional: The document loaded with the room, then later changes.
-  onStorageEdits: ({ context, room, changes }) => {
-    // ...
-  },
   // Optional: Triggered each time a user connects to a room
   onUserConnected: ({ context, encodedState, room, user }) => {
     // ...
@@ -212,7 +208,7 @@ ioServer.io;
 
 ### storageEdits.subscribe
 
-Subscribe to the same stream as `onStorageEdits`. Call it after the server exists and before `createRoom`. The room starts recording when this subscriber is set, even if the app omitted `onStorageEdits`. Returns a function that removes the subscriber from rooms created later.
+Subscribe to document changes. Call it after the server exists and before `createRoom`. The room starts recording when this subscriber is set. One subscriber can be attached at a time. Pass `{ down: true }` as the second argument to include a compensating `down` update on each new edit. Returns a function that removes this subscriber from rooms created later.
 
 ```ts
 const ioServer = io.server({ getInitialStorage });
@@ -221,12 +217,12 @@ ioServer.storageEdits.subscribe(async ({ room, changes }) => {
   for (const change of changes) {
     // store change.seq once
   }
-});
+}, { down: true });
 
 const room = ioServer.createRoom("my-example-room");
 ```
 
-If more than one listener is set, each receives the same records. Every listener must return before the room treats the batch as stored. [Storage edits](/docs/architecture/storage-edits) describes delivery.
+[Storage edits](/docs/architecture/storage-edits) describes delivery.
 
 ### createRoom
 
